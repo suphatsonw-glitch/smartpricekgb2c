@@ -66,6 +66,7 @@
   .howbox{margin-top:12px;background:#fbfcfa;border:1px dashed var(--brand);border-radius:10px;padding:12px 14px}
   a.btnlink{display:inline-block;background:var(--brand);color:#fff;text-decoration:none;border-radius:8px;padding:6px 12px;font-weight:600}
   .ovrin{align-items:flex-end}.ovrin .inp{width:110px;display:block;margin-top:3px}
+  .fgin{width:110px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:13px}
   .inp{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:15px}
   #multTbl input{width:90px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;text-align:right}
   label.chk{display:flex;gap:8px;align-items:flex-start;background:var(--brand2);border-radius:10px;padding:10px 12px;font-size:14px;cursor:pointer;margin-top:8px}label.chk input{margin-top:4px;width:18px;height:18px;accent-color:var(--brand)}
@@ -488,7 +489,7 @@ const PLATFORMS = [
   // Grab Merchant (ไฟล์ CSV) · ราคาแท็บ Mart · แถว 1 หัวคอลัมน์ แถว 2 คำอธิบาย (ห้ามลบ) ข้อมูลเริ่มแถว 3
   // LINE MAN (Wongnai Merchant) ไม่มีปุ่ม Export → ใช้สคริปต์ดึงเมนูเป็น CSV · ราคาแท็บ Mart · ไม่มีช่อง SKU จึงหารหัส FG จากชื่อ (หรือชื่อตรงกับ Price List)
   // ผลลัพธ์: ไฟล์เดิม + เติมคอลัมน์ "ราคาใหม่" เฉพาะรายการที่ต้องเปลี่ยน (ไว้ใช้แก้ในเว็บ LINE MAN ทีละรายการ)
-  { key: 'lineman', label: 'LINE MAN', ch: 'mart', csv: true, byName: true, start: 2, dec: false, h: { price: /^ราคา$/, name: /^ชื่อสินค้า$/, name2: /^ชื่อ\s*\(EN\)$/i, out: /^ราคาใหม่$/ } },
+  { key: 'lineman', label: 'LINE MAN', ch: 'mart', csv: true, byName: true, start: 2, dec: false, h: { id: /^id$/i, price: /^ราคา$/, name: /^ชื่อสินค้า$/, name2: /^ชื่อ\s*\(EN\)$/i, out: /^ราคาใหม่$/ } },
   { key: 'grab', label: 'Grab', ch: 'mart', csv: true, start: 3, dec: false, h: { code: /^\*?SKUNumber$/i, code2: /^\*?BarcodeNumber$/i, price: /^\*Price$/i, name: /^\*ItemName$/i } },
 ];
 const WONGNAI_SCRIPT = "// ดึงรายการสินค้าทั้งหมดจาก Wongnai Merchant Portal → ไฟล์ CSV (เปิดใน Excel/Google Sheets ได้, ภาษาไทยไม่เพี้ยน)\n// วิธีใช้: เปิดหน้า https://merchant.wongnai.com/businesses/<รหัสร้าน>/menu แล้วล็อกอินไว้\n//         กด F12 → แท็บ Console → วางโค้ดนี้ทั้งหมด → Enter\n// จะได้ไฟล์ wongnai_menu_<รหัสร้าน>_<วันที่>.csv ในโฟลเดอร์ Downloads\n// หมายเหตุ: ถ้า Wongnai อัปเดตเว็บแล้ว hash ด้านล่างอาจเปลี่ยน → สคริปต์จะแจ้ง error ให้หา hash ใหม่\n(async () => {\n  const API = 'https://rms-gateway.wongnai.com/graphql';\n  const HASH = {\n    menuItems:  '26d2378baa24724cbaa5a9acd5171dd8d69e21a6219336e9eaa75145d78d5b90',\n    menuGroups: null, // หาอัตโนมัติด้านล่าง\n  };\n  const token = localStorage.getItem('wma-token');\n  if (!token) return alert('ไม่พบ token — กรุณาล็อกอิน Merchant Portal ก่อน');\n  const userId = Number(JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub);\n  const m = location.pathname.match(/businesses\\/(\\d+)/);\n  const businessId = Number(m ? m[1] : localStorage.getItem('merchant:last-visited-business-id'));\n\n  // หา hash ของ menuGroups จากไฟล์ JS ของเว็บ (ใช้ชื่อหมวดหมู่)\n  for (const u of performance.getEntriesByType('resource').map(e => e.name).filter(n => /static\\/js\\/.*\\.js$/.test(n))) {\n    try {\n      const t = await (await fetch(u)).text();\n      const mm = t.match(/\"menuGroups\":\"([0-9a-f]{64})\"/);\n      const mi = t.match(/\"menuItems\":\"([0-9a-f]{64})\"/);\n      if (mm) HASH.menuGroups = mm[1];\n      if (mi) HASH.menuItems = mi[1];\n      if (mm) break;\n    } catch (e) {}\n  }\n\n  const q = async (op, hash) => {\n    const r = await fetch(API, {\n      method: 'POST',\n      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },\n      body: JSON.stringify({ operationName: op, variables: { userId, businessId },\n        extensions: { persistedQuery: { version: 1, sha256Hash: hash } } }),\n    });\n    const j = await r.json();\n    if (j.errors) throw new Error(op + ': ' + JSON.stringify(j.errors));\n    return j.data.my.menu;\n  };\n\n  const items = (await q('menuItems', HASH.menuItems)).items.data;\n  const groupName = {};\n  if (HASH.menuGroups) {\n    (await q('menuGroups', HASH.menuGroups)).groups.data.forEach(g => (groupName[g.id] = g.name.primary));\n  }\n\n  const cols = ['id', 'ชื่อสินค้า', 'ชื่อ (EN)', 'หมวดหมู่', 'ราคา', 'ราคาหน้าร้าน', 'ราคารับเอง',\n    'สถานะ', 'สินค้าหมด', 'ราคาใหม่'];\n  const esc = v => { const s = v == null ? '' : String(v).trim(); return /[\",\\n]/.test(s) ? '\"' + s.replace(/\"/g, '\"\"') + '\"' : s; };\n  const rows = items.map(i => [\n    i.id,\n    i.name && i.name.thai || i.name && i.name.primary,\n    i.name && i.name.english,\n    (i.menuGroupIds || []).map(id => groupName[id] || id).join(' | '),\n    i.price && i.price.exact,\n    i.offlinePrice && (i.offlinePrice.exact ?? i.offlinePrice),\n    i.selfPickupPrice && (i.selfPickupPrice.exact ?? i.selfPickupPrice),\n    i.menuStatus === 'AVAILABLE' ? 'เปิดขาย' : i.menuStatus === 'SUSPENDED' ? 'ปิดขาย' : i.menuStatus,\n    i.outOfStock ? 'หมด' : '',\n    '',\n  ]);\n  const csv = '﻿' + [cols, ...rows].map(r => r.map(esc).join(',')).join('\\r\\n');\n  const a = document.createElement('a');\n  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));\n  a.download = `wongnai_menu_${businessId}_${new Date().toISOString().slice(0, 10)}.csv`;\n  a.click();\n  console.log(`ส่งออก ${items.length} รายการ เรียบร้อย`);\n})();\n";
@@ -557,32 +558,51 @@ function nameIndex(items) { // ชื่อใน Price List → รหัส (�
   for (const it of items.values()) { const k = nmKey(it.name); if (k.length < 4) continue; if (m.has(k) && m.get(k) !== it.code) bad.add(k); else m.set(k, it.code); }
   bad.forEach(k => m.delete(k)); return m;
 }
-function planPlatform(grid, spec, cols, items, mode) {
-  const rows = [], edits = new Map(), NI = spec.byName ? nameIndex(items) : null;
+/* ---- จับคู่ชื่อแบบใกล้เคียง (LINE MAN ไม่มี SKU) ---- */
+const thPart = t => String(t || '').replace(/\([^)]*\)/g, ' ').replace(/FG\d{4,5}/gi, ' ').replace(/[^\u0E00-\u0E7F]+/g, '');
+const enPart = t => String(t || '').replace(/\([^)]*\)/g, ' ').replace(/FG\d{4,5}/gi, ' ').toLowerCase().replace(/[^a-z]+/g, '');
+const bigr = t => { const o = new Map(); for (let i = 0; i < t.length - 1; i++) { const k = t.slice(i, i + 2); o.set(k, (o.get(k) || 0) + 1); } return o; };
+const dice = (a, b) => { if (a.length < 2 || b.length < 2) return 0; const A = bigr(a), B = bigr(b); let n = 0; A.forEach((v, k) => n += Math.min(v, B.get(k) || 0)); return 2 * n / (a.length - 1 + b.length - 1); };
+function fuzzyIndex(items) {
+  const L = [...items.values()].filter(it => !it.dup).map(it => ({ code: it.code, th: thPart(it.name), en: enPart(it.name) }));
+  return (title, t2) => {
+    const th = thPart(title), en = enPart(t2 || '') || enPart(title); let best = null, second = 0;
+    // ชื่อไทยเป็นหลัก · ใช้ชื่ออังกฤษเฉพาะเมื่อไม่มีชื่อไทย (กันจับผิด เช่น ไอติมรสบลูเบอร์รี่ ≠ บลูเบอร์รี่สด)
+    for (const x of L) { const sc = th.length >= 2 ? dice(th, x.th) : en.length >= 4 && x.en.length >= 4 ? dice(en, x.en) * 0.95 : 0;
+      if (!best || sc > best.sc) { if (best) second = Math.max(second, best.sc); best = { code: x.code, sc }; } else if (sc > second) second = sc; }
+    return best && best.sc >= 0.75 && best.sc - second >= 0.08 ? best : null;
+  };
+}
+function planPlatform(grid, spec, cols, items, mode, opt = {}) {
+  const rows = [], edits = new Map(), NI = spec.byName ? nameIndex(items) : null, FZ = spec.byName ? fuzzyIndex(items) : null, MAP = opt.map || {};
   for (const [r, row] of grid) {
     if (r < spec.start) continue; const cur = row.get(cols.price); if (cur == null || cur === '') continue;
-    const title = row.get(cols.name) ?? '', vari = cols.vari ? row.get(cols.vari) : null;
+    const title = row.get(cols.name) ?? '', vari = cols.vari ? row.get(cols.vari) : spec.byName ? title : null, rid = cols.id ? String(row.get(cols.id) ?? '') : '';
     const cands = [cols.code2 && row.get(cols.code2), cols.code && row.get(cols.code), codeInText(cols.code2 && row.get(cols.code2)), codeInText(cols.code && row.get(cols.code)), codeInText(title)].map(fixCode);
     if (spec.byName) { const t2 = cols.name2 ? row.get(cols.name2) : ''; cands.push(fixCode(codeInText(t2))); }
-    let byNm = false;
-    if (NI && !cands.some(Boolean)) { const t2 = cols.name2 ? row.get(cols.name2) : ''; const hit = NI.get(nmKey(title)) || NI.get(nmKey(String(title).replace(/\([^)]*\)/g, ''))) || (t2 && NI.get(nmKey(t2))); if (hit) { cands.push(hit); byNm = true; } }
+    let byNm = false, mapped = false;
+    const noMatch = rid && MAP[rid] === '-';
+    if (noMatch) cands.length = 0; else if (rid && MAP[rid]) { cands.unshift(fixCode(MAP[rid])); mapped = true; }
+    if (FZ && !noMatch && !cands.some(Boolean)) { const hit = FZ(title, cols.name2 ? row.get(cols.name2) : ''); if (hit) { cands.push(hit.code); byNm = Math.round(hit.sc * 100); } }
+    if (NI && !noMatch && !cands.some(Boolean)) { const t2 = cols.name2 ? row.get(cols.name2) : ''; const hit = NI.get(nmKey(title)) || NI.get(nmKey(String(title).replace(/\([^)]*\)/g, ''))) || (t2 && NI.get(nmKey(t2))); if (hit) { cands.push(hit); byNm = true; } }
     const shown = cands.find(Boolean) || '', code = cands.find(c => items.has(c)) || '';
     const it = items.get(code); let reason = null, val = null, how = 'ตามแพค';
-    if (!shown) reason = spec.byName ? 'ชื่อไม่มีรหัส FG และไม่ตรงกับชื่อใน Price List — ตรวจเอง' : 'ไม่มีรหัสสินค้า (SKU) — ใส่เองหรือแก้ใน Seller Center';
+    if (noMatch) reason = 'ตั้งไว้ว่าไม่ต้องจับคู่ (-)';
+    else if (!shown) reason = spec.byName ? 'ชื่อไม่มีรหัส FG และไม่ตรงกับชื่อใน Price List — ตรวจเอง' : 'ไม่มีรหัสสินค้า (SKU) — ใส่เองหรือแก้ใน Seller Center';
     else if (!code) reason = 'ไม่มีรหัสนี้ใน Price List';
     else if (it.dup) reason = 'รหัสซ้ำใน Price List';
-    else if (!nameOk(it.name, title)) reason = 'ชื่อไม่ตรงกับรหัส (Price List: ' + it.name + ')';
+    else if (!mapped && !nameOk(it.name, title)) reason = 'ชื่อไม่ตรงกับรหัส (Price List: ' + it.name + ')';
     else if (!isNum(it.pack) || it.pack <= 0) reason = 'ไม่มีแพคไซส์';
     else if (!isNum(it.p[spec.ch || 'ecom']) || it.p[spec.ch || 'ecom'] <= 0) reason = 'ไม่มีราคา ' + (CH_LABEL[spec.ch] || 'E Com');
     else {
       const P = it.p[spec.ch || 'ecom']; let x = P;
       if (/^kg$/i.test(String(it.unit).trim())) { const w = weightKg(vari); if (w && Math.abs(w - it.pack) > 1e-6) { x = P / it.pack * w; how = 'ตามน้ำหนัก ' + vari; } }
-      val = rnd(x, mode); how += ' · ' + (CH_LABEL[spec.ch] || 'E Com') + (byNm ? ' · จับคู่จากชื่อ (โปรดตรวจ)' : '');
+      val = rnd(x, mode); how += ' · ' + (CH_LABEL[spec.ch] || 'E Com') + (mapped ? ' · จับคู่เองแล้ว' : byNm ? ` · จับคู่จากชื่อ${byNm === true ? '' : ' ' + byNm + '%'} (โปรดตรวจ)` : '');
       const dc = cols.disc ? parseFloat(row.get(cols.disc)) : 0; if (dc > 0) how += ' · มีส่วนลดในไฟล์ ' + dc + ' (ไม่แก้)';
     }
     const kind = reason ? 'skip' : parseFloat(cur) === val ? 'same' : 'changed';
     if (kind === 'changed') edits.set(r, { col: cols.out || cols.price, text: spec.dec || mode === 'none' ? val.toFixed(2) : String(val) });
-    rows.push({ r, code: shown, title, cur, val, kind, note: reason || how, pid: cols.pid ? row.get(cols.pid) : r });
+    rows.push({ r, code: shown, title, cur, val, kind, note: reason || how, pid: cols.pid ? row.get(cols.pid) : r, rid, byNm: typeof byNm === 'number' && byNm < 100 && !mapped, mapped });
   }
   // Shopee: เปิด "ผ่อนชำระผ่านบัตรเครดิต" ได้เฉพาะสินค้าที่มีราคาเกิน 1,000 → ถ้าไม่ถึง Shopee จะไม่รับแถวนั้น (ราคาไม่อัปเดต) จึงปิดให้อัตโนมัติ
   if (cols.inst) {
@@ -876,6 +896,7 @@ const HOW = {
   grab: { get: ['Grab Merchant (เว็บ) → เมนู → ดาวน์โหลดเมนูเป็นไฟล์ .csv'], up: ['Grab Merchant → เมนู → นำเข้า/อัปโหลดไฟล์ .csv ที่ได้จากแอพ', 'แถว 1–2 ในไฟล์ห้ามลบ (แอพคงไว้ให้แล้ว)'] },
 };
 const PST = {}; let PFILTER = 'skip', SEL = null;
+let LMMAP = LS.get('pricekg-lmmap-v1', {}); // LINE MAN: id สินค้า → รหัส FG ที่จับคู่เอง (จำไว้ใช้ครั้งต่อไป)
 const codeBox = (id, label, code) => `<button class="ghost sm" id="${id}">📋 ${label}</button><details class="code"><summary>ดูโค้ด</summary><pre>${h(code)}</pre></details>`;
 function renderPlat() {
   $('platGrid').innerHTML = PLATFORMS.map(p => {
@@ -917,7 +938,7 @@ async function platLoad(k, file) {
 }
 function platCompute(k) {
   const p = PLATFORMS.find(x => x.key === k), s = PST[k]; if (!s || !SRC) return;
-  s.plan = planPlatform(s.grid, p, s.cols, readItems(SRC, getCfg()), $('rnd').value);
+  s.plan = planPlatform(s.grid, p, s.cols, readItems(SRC, getCfg()), $('rnd').value, { map: LMMAP });
   const c = x => s.plan.rows.filter(r => r.kind === x).length;
   $('ps_' + k).innerHTML = `<span class="ok">✓ ${h(s.name)}</span><br>ราคาใหม่ <b>${c('changed')}</b> · เท่าเดิม ${c('same')} · <span class="y">ต้องตรวจ <b>${c('skip')}</b></span>`;
   $('pc_' + k).classList.add('done');
@@ -942,12 +963,21 @@ function renderP3() {
     if (p.csv) return saveBlob(new Blob([csvWrite(s.csvRows, s.plan.edits, s.eol, s.bom, s.tail)], { type: 'text/csv;charset=utf-8' }), outName);
     const b = await Book.open(s.buf.slice(0)); saveBlob(await applyPrices(b, s.path, s.plan.edits), outName);
   };
-  const f = [['skip', 'ต้องตรวจ'], ['changed', 'ราคาใหม่'], ['same', 'เท่าเดิม'], ['all', 'ทั้งหมด']];
-  $('platTabs').innerHTML = f.map(([k, l]) => `<button data-k="${k}" class="${k === PFILTER ? 'on' : ''}">${l} (${k === 'all' ? s.plan.rows.length : cnt(SEL, k)})</button>`).join('');
+  const LM = p.key === 'lineman';
+  const f = [['skip', 'ต้องตรวจ'], ...(LM ? [['name', 'จับคู่จากชื่อไม่ตรงเป๊ะ (ควรดู)']] : []), ['changed', 'ราคาใหม่'], ['same', 'เท่าเดิม'], ['all', 'ทั้งหมด']];
+  if (!f.some(x => x[0] === PFILTER)) PFILTER = 'skip';
+  const pick = x => PFILTER === 'all' || (PFILTER === 'name' ? x.byNm : x.kind === PFILTER);
+  $('platTabs').innerHTML = f.map(([k, l]) => `<button data-k="${k}" class="${k === PFILTER ? 'on' : ''}">${l} (${s.plan.rows.filter(x => k === 'all' || (k === 'name' ? x.byNm : x.kind === k)).length})</button>`).join('');
   $('platTabs').querySelectorAll('button').forEach(b => b.onclick = () => { PFILTER = b.dataset.k; renderP3(); });
-  const rows = s.plan.rows.filter(x => PFILTER === 'all' || x.kind === PFILTER);
-  $('platTbl').innerHTML = '<tr><th>แถว</th><th>รหัส</th><th>ชื่อสินค้า</th><th>ราคาเดิม</th><th>ราคาใหม่</th><th>หมายเหตุ</th></tr>' +
-    (rows.length ? rows.map(x => `<tr class="${x.kind === 'skip' ? 'hl' : ''}"><td class="num">${x.r}</td><td>${h(x.code)}</td><td>${h(String(x.title).slice(0, 50))}</td><td class="num">${h(x.cur)}</td><td class="num"><b>${x.val ?? ''}</b></td><td>${h(x.note)}</td></tr>`).join('') : '<tr><td colspan="6"><small class="mute">ไม่มีรายการ</small></td></tr>');
+  const rows = s.plan.rows.filter(pick);
+  if (LM && !$('fgList')) { const dl = document.createElement('datalist'); dl.id = 'fgList'; document.body.appendChild(dl); }
+  if (LM) $('fgList').innerHTML = [...readItems(SRC, getCfg()).values()].map(it => `<option value="${h(it.code)}">${h(it.name)}</option>`).join('');
+  $('platTbl').innerHTML = `<tr><th>แถว</th><th>รหัส${LM ? ' <small class="mute">(พิมพ์ FG เพื่อจับคู่เอง · ใส่ - = ไม่ต้องจับคู่)</small>' : ''}</th><th>ชื่อสินค้า</th><th>ราคาเดิม</th><th>ราคาใหม่</th><th>หมายเหตุ</th></tr>` +
+    (rows.length ? rows.map(x => `<tr class="${x.kind === 'skip' ? 'hl' : ''}"><td class="num">${x.r}</td><td>${LM && x.rid ? `<input class="fgin" list="fgList" data-rid="${h(x.rid)}" value="${h(LMMAP[x.rid] === '-' ? '-' : x.code)}" placeholder="FG…">` : h(x.code)}</td><td>${h(String(x.title).slice(0, 50))}</td><td class="num">${h(x.cur)}</td><td class="num"><b>${x.val ?? ''}</b></td><td>${h(x.note)}</td></tr>`).join('') : '<tr><td colspan="6"><small class="mute">ไม่มีรายการ</small></td></tr>');
+  $('platTbl').querySelectorAll('.fgin').forEach(i => i.onchange = () => {
+    const v = i.value.trim().toUpperCase(); if (v) LMMAP[i.dataset.rid] = v; else delete LMMAP[i.dataset.rid];
+    LS.set('pricekg-lmmap-v1', LMMAP); setTimeout(() => { platCompute('lineman'); renderP3(); }, 0);
+  });
   $('howUp').innerHTML = p.key === 'lineman'
     ? `<h2>วิธีอัปเดตราคาเข้าหลังบ้าน LINE MAN</h2>
        <p class="hint" style="margin-top:-4px">LINE MAN ไม่มีปุ่มนำเข้าไฟล์ → ใช้โค้ด ③ วางในหน้า Wongnai แล้วเลือกไฟล์ที่ดาวน์โหลดจากแอพ ไม่ต้องแก้หรือกรอกอะไรในโค้ด</p>
