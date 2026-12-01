@@ -480,7 +480,7 @@ async function applyPlan(book, plans, dstPaths) {
 
 /* ================= Platform price update (plan B) ================= */
 const PLATFORMS = [
-  { key: 'shopee', label: 'Shopee', ch: 'ecom', sheet: 0, start: 7, dec: false, h: { code: /parent_sku/, code2: /variation_sku/, price: /variation_price/, name: /product_name/, vari: /variation_name/ } },
+  { key: 'shopee', label: 'Shopee', ch: 'ecom', sheet: 0, start: 7, dec: false, h: { inst: /cc_installment/, pid: /product_id/, code: /parent_sku/, code2: /variation_sku/, price: /variation_price/, name: /product_name/, vari: /variation_name/ } },
   { key: 'lazada', label: 'Lazada', ch: 'ecom', sheet: 'template', start: 5, dec: true, h: { code: /^SellerSKU$/i, price: /^ราคา$/, name: /^ชื่อสินค้า$/ } },
   { key: 'tiktok', label: 'TikTok', ch: 'ecom', sheet: 'template', start: 6, dec: false, h: { code: /^seller_sku$/, price: /^price$/, name: /^product_name$/, vari: /^variation_value$/ } },
   // LINE SHOPPING (MyShop > ทำเป็นชุด) · ราคาแท็บ Line OA · ราคาเป็นข้อความ 2 ตำแหน่ง เช่น 165.00
@@ -582,7 +582,18 @@ function planPlatform(grid, spec, cols, items, mode) {
     }
     const kind = reason ? 'skip' : parseFloat(cur) === val ? 'same' : 'changed';
     if (kind === 'changed') edits.set(r, { col: cols.out || cols.price, text: spec.dec || mode === 'none' ? val.toFixed(2) : String(val) });
-    rows.push({ r, code: shown, title, cur, val, kind, note: reason || how });
+    rows.push({ r, code: shown, title, cur, val, kind, note: reason || how, pid: cols.pid ? row.get(cols.pid) : r });
+  }
+  // Shopee: เปิด "ผ่อนชำระผ่านบัตรเครดิต" ได้เฉพาะสินค้าที่มีราคาเกิน 1,000 → ถ้าไม่ถึง Shopee จะไม่รับแถวนั้น (ราคาไม่อัปเดต) จึงปิดให้อัตโนมัติ
+  if (cols.inst) {
+    const top = new Map();
+    for (const x of rows) { const v = x.val ?? parseFloat(x.cur); if (isFinite(v)) top.set(x.pid, Math.max(top.get(x.pid) || 0, v)); }
+    for (const x of rows) {
+      const on = String(grid.get(x.r).get(cols.inst) ?? '').trim();
+      if (!/^(เปิด|on|yes)$/i.test(on) || (top.get(x.pid) || 0) > 1000) continue;
+      const e = edits.get(x.r) || {}; e.extra = [...(e.extra || []), { col: cols.inst, text: 'ปิด' }]; edits.set(x.r, e);
+      x.inst = true; x.note += ' · ปิดผ่อนชำระให้ (ราคาไม่ถึง 1,000 Shopee ไม่รับ)';
+    }
   }
   return { rows, edits };
 }
@@ -592,9 +603,10 @@ async function applyPrices(book, path, edits) {
   const xml = await book.text(path);
   const out = xml.replace(ROW_RE, (whole, ra, tail, body) => {
     const e = edits.get(+attr(ra, 'r')); if (!e) return whole; let hit = false;
+    const want = new Map((e.extra || []).map(x => [x.col, x.text])); if (e.col) want.set(e.col, e.text);
     const nb = (body || '').replace(CELL_RE, (w, ca) => {
-      const ref = attr(ca, 'r'); if (colIdx(ref.replace(/\d+/g, '')) !== e.col) return w; hit = true; const s = attr(ca, 's');
-      return `<c r="${ref}"${s ? ` s="${s}"` : ''} t="inlineStr"><is><t>${esc(e.text)}</t></is></c>`;
+      const ref = attr(ca, 'r'), c = colIdx(ref.replace(/\d+/g, '')); if (!want.has(c)) return w; hit = true; const s = attr(ca, 's');
+      return `<c r="${ref}"${s ? ` s="${s}"` : ''} t="inlineStr"><is><t>${esc(want.get(c))}</t></is></c>`;
     });
     return hit ? `<row${ra}>${nb}</row>` : whole;
   });
@@ -923,7 +935,7 @@ function renderP3() {
   const p = PLATFORMS.find(x => x.key === SEL), s = PST[SEL];
   const outName = p.key === 'lineman' ? 'LINEMAN_price_update_' + stamp() + '.csv' : `${p.label.replace(/\s+/g, '')}_price_update_${stamp()}.${p.csv ? 'csv' : 'xlsx'}`;
   $('platHead').innerHTML = `<div class="sum"><div><b>${p.label}</b> · ราคาแท็บ ${CH_LABEL[p.ch]} · ไฟล์ ${h(s.name)}<br>
-      <span class="ok">ราคาใหม่ ${cnt(SEL, 'changed')}</span> · เท่าเดิม ${cnt(SEL, 'same')} · <span class="y">ต้องตรวจ (แอพไม่แก้) ${cnt(SEL, 'skip')}</span></div>
+      <span class="ok">ราคาใหม่ ${cnt(SEL, 'changed')}</span> · เท่าเดิม ${cnt(SEL, 'same')} · <span class="y">ต้องตรวจ (แอพไม่แก้) ${cnt(SEL, 'skip')}</span>${s.plan.rows.some(x => x.inst) ? `<br><span class="ok">ปิด "ผ่อนชำระผ่านบัตรเครดิต" ให้ ${s.plan.rows.filter(x => x.inst).length} แถว</span> <small class="mute">(Shopee ให้เปิดได้เฉพาะสินค้าราคาเกิน 1,000 ถ้าไม่ปิด แถวนั้นจะอัปเดตราคาไม่ผ่าน)</small>` : ''}</div>
       <button class="primary" id="pdl">⬇ ดาวน์โหลด ${h(outName)}</button></div>
       ${cnt(SEL, 'skip') ? `<p class="hint">แท็บ "ต้องตรวจ" = แถวที่แอพคงราคาเดิมไว้ (ไม่มีรหัส / ไม่มีใน Price List / ไม่มีราคา) → แก้เองในหลังบ้านถ้าต้องการ</p>` : ''}`;
   $('pdl').onclick = async () => {
