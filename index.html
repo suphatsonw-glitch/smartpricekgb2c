@@ -586,12 +586,12 @@ function planPlatform(grid, spec, cols, items, mode, opt = {}) {
     if (FZ && !noMatch && !cands.some(Boolean)) { const hit = FZ(title, cols.name2 ? row.get(cols.name2) : ''); if (hit) { cands.push(hit.code); byNm = Math.round(hit.sc * 100); } }
     if (NI && !noMatch && !cands.some(Boolean)) { const t2 = cols.name2 ? row.get(cols.name2) : ''; const hit = NI.get(nmKey(title)) || NI.get(nmKey(String(title).replace(/\([^)]*\)/g, ''))) || (t2 && NI.get(nmKey(t2))); if (hit) { cands.push(hit); byNm = true; } }
     const shown = cands.find(Boolean) || '', code = cands.find(c => items.has(c)) || '';
-    const it = items.get(code); let reason = null, val = null, how = 'ตามแพค';
+    const it = items.get(code); let reason = null, val = null, how = 'ตามแพค', nameBad = false;
     if (noMatch) reason = 'ตั้งไว้ว่าไม่ต้องจับคู่ (-)';
     else if (!shown) reason = spec.byName ? 'ชื่อไม่มีรหัส FG และไม่ตรงกับชื่อใน Price List — ตรวจเอง' : 'ไม่มีรหัสสินค้า (SKU) — ใส่เองหรือแก้ใน Seller Center';
     else if (!code) reason = 'ไม่มีรหัสนี้ใน Price List';
     else if (it.dup) reason = 'รหัสซ้ำใน Price List';
-    else if (!mapped && !nameOk(it.name, title)) reason = 'ชื่อไม่ตรงกับรหัส (Price List: ' + it.name + ')';
+    else if (!mapped && !(opt.trust && opt.trust[spec.key + '|' + code + '|' + title]) && !nameOk(it.name, title) && dice(thPart(it.name), thPart(title)) < 0.5) { reason = 'ชื่อไม่ตรงกับรหัส (Price List: ' + it.name + ')'; nameBad = true; }
     else if (!isNum(it.pack) || it.pack <= 0) reason = 'ไม่มีแพคไซส์';
     else if (!isNum(it.p[spec.ch || 'ecom']) || it.p[spec.ch || 'ecom'] <= 0) reason = 'ไม่มีราคา ' + (CH_LABEL[spec.ch] || 'E Com');
     else {
@@ -602,7 +602,7 @@ function planPlatform(grid, spec, cols, items, mode, opt = {}) {
     }
     const kind = reason ? 'skip' : parseFloat(cur) === val ? 'same' : 'changed';
     if (kind === 'changed') edits.set(r, { col: cols.out || cols.price, text: spec.dec || mode === 'none' ? val.toFixed(2) : String(val) });
-    rows.push({ r, code: shown, title, cur, val, kind, note: reason || how, pid: cols.pid ? row.get(cols.pid) : r, rid, byNm: typeof byNm === 'number' && byNm < 100 && !mapped, mapped });
+    rows.push({ r, code: shown, title, cur, val, kind, note: reason || how, pid: cols.pid ? row.get(cols.pid) : r, rid, byNm: typeof byNm === 'number' && byNm < 100 && !mapped, mapped, nameBad, mcode: code });
   }
   // Shopee: เปิด "ผ่อนชำระผ่านบัตรเครดิต" ได้เฉพาะสินค้าที่มีราคาเกิน 1,000 → ถ้าไม่ถึง Shopee จะไม่รับแถวนั้น (ราคาไม่อัปเดต) จึงปิดให้อัตโนมัติ
   if (cols.inst) {
@@ -896,6 +896,7 @@ const HOW = {
   grab: { get: ['Grab Merchant (เว็บ) → เมนู → ดาวน์โหลดเมนูเป็นไฟล์ .csv'], up: ['Grab Merchant → เมนู → นำเข้า/อัปโหลดไฟล์ .csv ที่ได้จากแอพ', 'แถว 1–2 ในไฟล์ห้ามลบ (แอพคงไว้ให้แล้ว)'] },
 };
 const PST = {}; let PFILTER = 'skip', SEL = null;
+let TRUST = LS.get('pricekg-trust-v1', {}); // แถวที่ยืนยันแล้วว่ารหัสถูก แม้ชื่อต่างจาก Price List (แพลตฟอร์ม|รหัส|ชื่อ)
 let LMMAP = LS.get('pricekg-lmmap-v1', {}); // LINE MAN: id สินค้า → รหัส FG ที่จับคู่เอง (จำไว้ใช้ครั้งต่อไป)
 /* ---- ชีตกลาง: จำการจับคู่ LINE MAN + แพคพิเศษ ให้ทุกเครื่องใช้ร่วมกัน ---- */
 const API_URL = 'https://script.google.com/macros/s/AKfycbwh61f39okKUMOiZYpbgBb0iKws6CJUnzuM2usHoIGxUGbNml35yA5iZj16ssUZ2WP_/exec';
@@ -906,6 +907,7 @@ async function api(action, body) {
 }
 const syncMsg = (t, ok) => { const e = $('syncInfo'); if (e) { e.textContent = t; e.className = ok ? 'ok' : 'y'; } };
 function saveMult() { LS.set('pricekg-mult-v1', MULT); if (ONLINE) api('priceKgSave', { mult: MULT }).then(() => syncMsg('☁️ บันทึกแพคพิเศษลงชีตกลางแล้ว', true)).catch(() => syncMsg('⚠ บันทึกลงชีตกลางไม่ได้ — จำไว้ในเครื่องนี้ก่อน')); }
+function saveTrust() { LS.set('pricekg-trust-v1', TRUST); if (ONLINE) api('priceKgSave', { trust: TRUST }).then(() => syncMsg('☁️ บันทึกลงชีตกลางแล้ว', true)).catch(() => syncMsg('⚠ บันทึกลงชีตกลางไม่ได้ — จำไว้ในเครื่องนี้ก่อน')); }
 function saveMap(rid, code, name) {
   LS.set('pricekg-lmmap-v1', LMMAP);
   if (ONLINE) api('priceKgSave', { lmmap: { [rid]: { code: code || '', name: name || '' } } }).then(() => syncMsg('☁️ บันทึกการจับคู่ลงชีตกลางแล้ว (แท็บ จับคู่สินค้า LINE MAN)', true)).catch(() => syncMsg('⚠ บันทึกลงชีตกลางไม่ได้ — จำไว้ในเครื่องนี้ก่อน'));
@@ -917,10 +919,11 @@ function saveMap(rid, code, name) {
     Object.keys(local).forEach(k => { if (!(k in d.lmmap)) push[k] = { code: local[k], name: '' }; }); // ของที่เคยจำไว้ในเครื่อง → ส่งขึ้นชีต
     LMMAP = Object.assign({}, local, d.lmmap); LS.set('pricekg-lmmap-v1', LMMAP);
     if (d.mult) { MULT = d.mult; LS.set('pricekg-mult-v1', MULT); }
+    if (d.trust) { TRUST = Object.assign({}, TRUST, d.trust); LS.set('pricekg-trust-v1', TRUST); }
     ONLINE = true;
     if (Object.keys(push).length || (!d.mult && Object.keys(MULT).length)) await api('priceKgSave', { lmmap: push, mult: d.mult ? undefined : MULT });
     syncMsg(`☁️ เชื่อมชีตกลางแล้ว · จำการจับคู่ LINE MAN ${Object.keys(LMMAP).length} รายการ (ใช้ได้ทุกเครื่อง)`, true);
-    if (BOOK) run(); else if (PST.lineman) platCompute('lineman');
+    if (BOOK) run(); else PLATFORMS.forEach(p => platCompute(p.key));
   } catch (e) { syncMsg('⚠ เชื่อมชีตกลางไม่ได้ — การจับคู่จำไว้ในเครื่องนี้เท่านั้น'); }
 })();
 const codeBox = (id, label, code) => `<button class="ghost sm" id="${id}">📋 ${label}</button><details class="code"><summary>ดูโค้ด</summary><pre>${h(code)}</pre></details>`;
@@ -964,7 +967,7 @@ async function platLoad(k, file) {
 }
 function platCompute(k) {
   const p = PLATFORMS.find(x => x.key === k), s = PST[k]; if (!s || !SRC) return;
-  s.plan = planPlatform(s.grid, p, s.cols, readItems(SRC, getCfg()), $('rnd').value, { map: LMMAP });
+  s.plan = planPlatform(s.grid, p, s.cols, readItems(SRC, getCfg()), $('rnd').value, { map: LMMAP, trust: TRUST });
   const c = x => s.plan.rows.filter(r => r.kind === x).length;
   $('ps_' + k).innerHTML = `<span class="ok">✓ ${h(s.name)}</span><br>ราคาใหม่ <b>${c('changed')}</b> · เท่าเดิม ${c('same')} · <span class="y">ต้องตรวจ <b>${c('skip')}</b></span>`;
   $('pc_' + k).classList.add('done');
@@ -999,7 +1002,13 @@ function renderP3() {
   if (LM && !$('fgList')) { const dl = document.createElement('datalist'); dl.id = 'fgList'; document.body.appendChild(dl); }
   if (LM) $('fgList').innerHTML = [...readItems(SRC, getCfg()).values()].map(it => `<option value="${h(it.code)}">${h(it.name)}</option>`).join('');
   $('platTbl').innerHTML = `<tr><th>แถว</th><th>รหัส${LM ? ' <small class="mute">(พิมพ์ FG เพื่อจับคู่เอง · ใส่ - = ไม่ต้องจับคู่)</small>' : ''}</th><th>ชื่อสินค้า</th><th>ราคาเดิม</th><th>ราคาใหม่</th><th>หมายเหตุ</th></tr>` +
-    (rows.length ? rows.map(x => `<tr class="${x.kind === 'skip' ? 'hl' : ''}"><td class="num">${x.r}</td><td>${LM && x.rid ? `<input class="fgin" list="fgList" data-rid="${h(x.rid)}" value="${h(LMMAP[x.rid] === '-' ? '-' : x.code)}" placeholder="FG…">` : h(x.code)}</td><td>${h(String(x.title).slice(0, 50))}</td><td class="num">${h(x.cur)}</td><td class="num"><b>${x.val ?? ''}</b></td><td>${h(x.note)}</td></tr>`).join('') : '<tr><td colspan="6"><small class="mute">ไม่มีรายการ</small></td></tr>');
+    (rows.length ? rows.map(x => `<tr class="${x.kind === 'skip' ? 'hl' : ''}"><td class="num">${x.r}</td><td>${LM && x.rid ? `<input class="fgin" list="fgList" data-rid="${h(x.rid)}" value="${h(LMMAP[x.rid] === '-' ? '-' : x.code)}" placeholder="FG…">` : h(x.code)}</td><td>${h(String(x.title).slice(0, 50))}</td><td class="num">${h(x.cur)}</td><td class="num"><b>${x.val ?? ''}</b></td><td>${h(x.note)}${x.nameBad ? ` <button class="ghost sm" data-trust="${x.r}">✔ รหัสนี้ถูก ใช้ราคานี้</button>` : ''}</td></tr>`).join('') : '<tr><td colspan="6"><small class="mute">ไม่มีรายการ</small></td></tr>');
+  $('platTbl').querySelectorAll('[data-trust]').forEach(bt => bt.onclick = () => {
+    const x = s.plan.rows.find(y => y.r === +bt.dataset.trust); if (!x) return;
+    if (LM && x.rid) { LMMAP[x.rid] = x.mcode; saveMap(x.rid, x.mcode, x.title); }
+    else { TRUST[p.key + '|' + x.mcode + '|' + x.title] = 1; saveTrust(); }
+    setTimeout(() => { platCompute(p.key); renderP3(); }, 0);
+  });
   $('platTbl').querySelectorAll('.fgin').forEach(i => i.onchange = () => {
     const v = i.value.trim().toUpperCase(); if (v) LMMAP[i.dataset.rid] = v; else delete LMMAP[i.dataset.rid];
     saveMap(i.dataset.rid, v, (s.plan.rows.find(x => x.rid === i.dataset.rid) || {}).title); setTimeout(() => { platCompute('lineman'); renderP3(); }, 0);
