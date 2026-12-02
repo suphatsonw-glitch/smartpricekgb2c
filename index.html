@@ -71,6 +71,9 @@
   .szin{width:70px;padding:3px 6px;border:1px solid var(--brand);border-radius:6px;font:inherit;font-size:12.5px}
   .fixh{font-size:15px;margin:14px 0 6px}.fixt{width:100%;border-collapse:collapse;font-size:13px}.fixt th,.fixt td{border:1px solid #ccd5cb;padding:4px 6px;text-align:left}.fixt th{background:#e8f1e6}.fixhead{margin-top:10px}
   @media print{body.printfix > *:not(main){display:none!important}body.printfix main > *:not(#p3){display:none!important}body.printfix #p3 > *:not(#fixCard){display:none!important}body.printfix #fixCard .sum{display:none}body.printfix #fixBox{display:block!important}body.printfix nav,body.printfix header,body.printfix footer{display:none!important}}
+  details.costbox{margin-top:12px;border:1px dashed var(--brand);border-radius:10px;padding:10px 12px}details.costbox summary{cursor:pointer;color:var(--brand)}
+  .costpar .inp{width:120px;display:block;margin-top:3px}#costTbl input{width:90px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;font:inherit}
+  .sapin{width:110px;padding:4px 6px;border:1px solid #e0b100;border-radius:6px;font:inherit;background:#fff}.sapin.man{border-color:var(--brand);background:#eaf6ee;font-weight:600}
   .inp{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:15px}
   #multTbl input{width:90px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;text-align:right}
   label.chk{display:flex;gap:8px;align-items:flex-start;background:var(--brand2);border-radius:10px;padding:10px 12px;font-size:14px;cursor:pointer;margin-top:8px}label.chk input{margin-top:4px;width:18px;height:18px;accent-color:var(--brand)}
@@ -144,6 +147,22 @@
         <p class="hint" id="tplMsg"></p></details>
       <label class="chk"><input type="checkbox" id="shown" checked> <span><b>ใช้ราคาตามที่แสดงใน Price List</b> — ปัดตามรูปแบบตัวเลขในไฟล์ (ราคาที่แสดงเป็นบาทเต็ม เช่น 89.06 → 89) แล้วค่อยหารแพคไซส์ ทำให้ราคาใน SAP × แพคไซส์ = ราคาในแท็บ 1 พอดี<br><small class="mute">ไม่ติ๊ก = แบบเดิม: ใช้ค่าจริงในเซลล์ตามที่คำนวณไว้ ไม่ปัด</small></span></label>
       <label class="f" style="max-width:340px;margin-top:10px">ทศนิยมราคาใน SAP<select id="sapDec"><option value="6">6 ตำแหน่ง (แนะนำ — คูณกลับตรงที่สุด)</option><option value="4">4 ตำแหน่ง</option><option value="2">2 ตำแหน่ง</option></select></label>
+      <details class="costbox" id="costBox"><summary>🧮 <b>คำนวณราคาช่องทางใหม่จากต้นทุน (คอลัมน์ G / H)</b> <span id="costState" class="mute"></span></summary>
+        <label class="chk"><input type="checkbox" id="costOn"> <span><b>เปิดใช้</b> — ไม่ใช้ราคา Cash / Mart / Line / E Com ที่พิมพ์ไว้ในไฟล์ แต่คำนวณใหม่จาก H (ราคาแพค = G × แพคไซส์ F)<br><small class="mute">Cash = H × (1 + บวกเพิ่ม%) · ช่องทางอื่น = (Cash + ค่าแพ็กเกจ) ÷ (1 − GP × 1.07) · GP อ่านจากแท็บ 2 (GP% ปัจจุบัน) · ภูเก็ตใช้ราคา Grab Mart</small></span></label>
+        <div class="row costpar">
+          <label class="f">ราคา Cash มาจาก<select id="cSrc" class="inp" style="width:230px"><option value="calc">คำนวณใหม่ = H × (1 + บวกเพิ่ม%)</option><option value="file">ใช้ Cash ในไฟล์ (คอลัมน์ I)</option></select></label>
+          <label class="f">Cash บวกเพิ่ม (%)<input id="cMark" type="number" step="any" class="inp"></label>
+          <label class="f">ค่าแพ็กเกจ (บาท)<input id="cPack" type="number" step="any" class="inp"></label>
+          <label class="f">VAT ของ GP (%)<input id="cVat" type="number" step="any" class="inp"></label>
+          <label class="f">GP Grab/LINE MAN Mart (%)<input id="cGpMart" type="number" step="any" class="inp"></label>
+          <label class="f">GP Line Shopping (%)<input id="cGpLine" type="number" step="any" class="inp"></label>
+          <label class="f">GP Shopee/Lazada/TikTok (%)<input id="cGpEcom" type="number" step="any" class="inp"></label>
+        </div>
+        <p class="hint" id="cGpSrc"></p>
+        <b style="font-size:14px">ต้นทุนใหม่ / สินค้าที่ยังไม่มีใน Price List</b> <small class="mute">— ใส่ G (ราคาต่อ kg หรือต่อแพค) ทับค่าในไฟล์ หรือเพิ่มรหัสใหม่ (ได้เฉพาะในแท็บ SAP และไฟล์แพลตฟอร์ม)</small>
+        <div class="tablewrap" style="max-height:none;margin-top:6px"><table id="costTbl"></table></div>
+        <div class="row ovrin"><input id="ncCode" class="inp" placeholder="รหัส เช่น FG03004" style="width:150px"><select id="ncUnit" class="inp" style="width:100px"><option>KG</option><option>Pack</option><option>PCE</option></select><input id="ncF" type="number" step="any" class="inp" placeholder="แพคไซส์ F" style="width:110px"><input id="ncG" type="number" step="any" class="inp" placeholder="G ต้นทุน" style="width:110px"><button class="ghost" id="ncAdd">+ เพิ่ม/แก้</button></div>
+      </details>
     </section>
 
     <section class="card hidden" id="resCard">
@@ -154,6 +173,7 @@
         <small class="mute">แถวที่ต้องแก้เองจะปล่อยว่างและไฮไลต์สีเหลืองในไฟล์</small>
       </div>
       <div class="tabs" id="filterTabs"></div>
+      <div id="editBar" class="hint" style="margin:6px 0"></div>
       <div class="tablewrap"><table id="tbl"></table></div>
     </section>
 
@@ -833,6 +853,9 @@ async function load(file) {
 
 async function renderMapping() {
   SRC0 = SRC = await BOOK.grid(BOOK.sheets[0].path, $('shown').checked);
+  GP_FILE = null; { const gs = BOOK.sheets.find(x => /gp/i.test(x.name)); if (gs) { const g = await BOOK.grid(gs.path), o = {}; for (const [, row] of g) { const nm = String(row.get(2) ?? ''), v = row.get(3); if (!isNum(v)) continue; const pc = +(v * (v <= 1 ? 100 : 1)).toFixed(2);
+    if (/grab|line\s*man/i.test(nm)) o.mart = pc; else if (/line\s*shop/i.test(nm)) o.line = pc; else if (/shopee|lazada|tiktok/i.test(nm)) o.ecom = Math.max(o.ecom || 0, pc); }
+    GP_FILE = o; ['mart', 'line', 'ecom'].forEach(k => { if (isNum(o[k])) COST.gp[k] = o[k]; }); saveCost(); } }
   const det = detectSource(SRC);
   let maxCol = 1; SRC.forEach(r => r.forEach((v, c) => { if (c > maxCol) maxCol = c; }));
   const headerText = (c, hr) => [hr - 1, hr, hr + 1].map(r => SRC.get(r)?.get(c)).filter(v => typeof v === 'string').join(' / ') || '—';
@@ -875,10 +898,37 @@ function setMode(m) {
 }
 document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = () => setMode(r.value));
 /** Price List + ราคาที่แก้เอง (เฉพาะโหมด edit) */
+/* ---- คำนวณราคาช่องทางใหม่จากต้นทุน (G/H) ---- */
+let COST = Object.assign({ on: false, src: 'calc', mark: 40, pack: 5, vat: 7, gp: { mart: 20, line: 10, ecom: 35 }, items: {
+  FG10062: { unit: 'Pack', F: 1, G: 285, note: 'สตรอเบอร์รี่ 1 Pack = 250 g' }, FG10044: { unit: 'KG', F: 1, G: 145 },
+  FG03004: { unit: 'KG', F: 1, G: 350, note: 'หน่อไม้ฝรั่ง จัมโบ้' }, FG01021: { unit: 'Pack', F: 1, G: 18, note: 'ใบโอบะ 1 Pack = 10 PCE' } } }, LS.get('pricekg-cost-v1', {}));
+let GP_FILE = null; // GP ที่อ่านได้จากแท็บ 2
+const saveCost = () => LS.set('pricekg-cost-v1', COST);
+const costPrices = (H, I0) => { const I = isNum(I0) && I0 > 0 ? I0 : H * (1 + COST.mark / 100), f = g => 1 - g / 100 * (1 + COST.vat / 100), P = COST.pack;
+  const o = { cash: I, cash0: I }; [['mart', COST.gp.mart], ['line', COST.gp.line], ['ecom', COST.gp.ecom]].forEach(([k, g]) => { o[k] = (I + P) / f(g); o[k + '0'] = I / f(g); }); o.phuket = o.mart; return o; };
+/** แถวใหม่ (สินค้าที่ยังไม่มีใน Price List) ต่อท้ายแท็บ 1 แบบเสมือน · ชื่อเอาจากรายการ SAP */
+function costGrid(grid, cfg) {
+  const hdr = grid.get(cfg.headerRow) || new Map(), find = (re, d) => { for (const [c, v] of hdr) if (typeof v === 'string' && re.test(v.trim())) return c; return d; };
+  const gCol = find(/cost\s*per\s*kg/i, 7), hCol = find(/cost\s*per\s*pack/i, 8), dCol = find(/^description$/i, 4);
+  const shown = $('shown').checked, rd = v => shown ? roundTo(v, 0) : v, out = new Map(), seen = new Set();
+  const put = (row, code) => {
+    const c = COST.items[code], F = c && isNum(+c.F) && +c.F > 0 ? +c.F : row.get(cfg.pack), G = c && isNum(+c.G) ? +c.G : row.get(gCol);
+    let H = isNum(G) && isNum(F) ? G * F : row.get(hCol); if (!isNum(H) || H <= 0) return row;
+    const I0 = !c && COST.src === 'file' ? row.get(cfg.cash) : null, nr = new Map(row), pr = costPrices(H, I0); if (c) { nr.set(cfg.pack, F); nr.set(gCol, G); if (c.unit) nr.set(cfg.unit, c.unit); }
+    nr.set(hCol, H); ['cash', 'mart', 'line', 'ecom'].forEach(k => { nr.set(cfg[k], rd(pr[k])); if (k !== 'cash') nr.set(cfg[k] + 1, rd(pr[k + '0'])); });
+    nr.costCalc = true; return nr;
+  };
+  let last = 0;
+  for (const [r, row] of grid) { last = Math.max(last, r); if (r <= cfg.headerRow) { out.set(r, row); continue; } const code = normCode(row.get(cfg.code)).toUpperCase(); if (code) seen.add(code); out.set(r, code ? put(row, code) : row); }
+  const names = new Map((sapTpl().rows || []).map(x => [String(x[0]), x[1]]));
+  Object.keys(COST.items).filter(c => !seen.has(c)).forEach((c, i) => { const row = new Map([[cfg.code, c], [dCol, COST.items[c].name || names.get(c) || COST.items[c].note || c]]); const nr = put(row, c); nr.virtual = true; out.set(last + 1 + i, nr); });
+  return out;
+}
 function buildSrc(cfg) {
-  if (MODE !== 'edit' || !SRC0 || !Object.keys(OVR).length) return SRC0;
+  const base = COST.on && SRC0 ? costGrid(SRC0, cfg) : SRC0;
+  if (MODE !== 'edit' || !base || !Object.keys(OVR).length) return base;
   const out = new Map();
-  for (const [r, row] of SRC0) {
+  for (const [r, row] of base) {
     const o = r > cfg.headerRow && OVR[normCode(row.get(cfg.code)).toUpperCase()];
     if (!o) { out.set(r, row); continue; }
     const nr = new Map(row); CHANNELS.forEach(c => { if (isNum(o[c.key])) nr.set(cfg[c.key], o[c.key]); }); out.set(r, nr);
@@ -924,6 +974,26 @@ function renderAlias() {
   $('aliasAdd').onclick = () => { const g = parse($('aliasNew').value); if (g.length < 2) return alert('ใส่อย่างน้อย 2 รหัส'); ALIAS.push(g); $('aliasNew').value = ''; saveAlias(); if (BOOK) run(); else renderAlias(); };
 }
 renderAlias();
+function renderCost() {
+  $('costOn').checked = !!COST.on; $('cSrc').value = COST.src || 'calc'; $('cMark').value = COST.mark; $('cPack').value = COST.pack; $('cVat').value = COST.vat;
+  $('cGpMart').value = COST.gp.mart; $('cGpLine').value = COST.gp.line; $('cGpEcom').value = COST.gp.ecom;
+  $('costState').textContent = COST.on ? '· เปิดใช้อยู่' : '· ปิด (ใช้ราคาในไฟล์)';
+  $('cGpSrc').textContent = GP_FILE ? `GP ในแท็บ 2 ของไฟล์: Grab Mart ${GP_FILE.mart ?? '-'}% · Line Shopping ${GP_FILE.line ?? '-'}% · Shopee/Lazada/TikTok ${GP_FILE.ecom ?? '-'}%` : '';
+  const base = SRC0 ? readItems(SRC0, getCfg()) : new Map(), f = v => isNum(v) ? (+(+v).toFixed(2)).toString() : '';
+  const codes = Object.keys(COST.items);
+  $('costTbl').innerHTML = '<tr><th>รหัส</th><th>ชื่อ</th><th>หน่วย</th><th>แพคไซส์ F</th><th>G ต้นทุน</th><th>H แพค</th><th>Cash</th><th>Mart</th><th>Line</th><th>E Com</th><th></th></tr>' + codes.map(c => {
+    const x = COST.items[c], it = base.get(c), H = (+x.G) * (+x.F || 1), pr = costPrices(H);
+    return `<tr><td>${h(c)}</td><td>${h(it ? it.name : (x.note || 'เพิ่มใหม่ (ไม่มีใน Price List)'))}</td><td><input data-cc="${h(c)}" data-k="unit" value="${h(x.unit || '')}" style="width:60px"></td><td><input data-cc="${h(c)}" data-k="F" type="number" step="any" value="${h(x.F)}"></td><td><input data-cc="${h(c)}" data-k="G" type="number" step="any" value="${h(x.G)}"></td>
+      <td class="num">${f(H)}</td><td class="num">${f(pr.cash)}</td><td class="num">${f(pr.mart)}</td><td class="num">${f(pr.line)}</td><td class="num">${f(pr.ecom)}</td><td><button class="ghost sm" data-cdel="${h(c)}">ลบ</button></td></tr>`; }).join('');
+  $('costTbl').querySelectorAll('[data-cc]').forEach(i => i.onchange = () => { const x = COST.items[i.dataset.cc]; x[i.dataset.k] = i.dataset.k === 'unit' ? i.value.trim() : +i.value; saveCost(); if (BOOK) run(); else renderCost(); });
+  $('costTbl').querySelectorAll('[data-cdel]').forEach(b => b.onclick = () => { delete COST.items[b.dataset.cdel]; saveCost(); if (BOOK) run(); else renderCost(); });
+}
+[['costOn', 'on'], ['cSrc', 'src'], ['cMark', 'mark'], ['cPack', 'pack'], ['cVat', 'vat'], ['cGpMart', 'mart'], ['cGpLine', 'line'], ['cGpEcom', 'ecom']].forEach(([id, k]) => $(id).onchange = () => {
+  if (k === 'on') COST.on = $(id).checked; else if (k === 'src') COST.src = $(id).value; else if (['mart', 'line', 'ecom'].includes(k)) COST.gp[k] = +$(id).value; else COST[k] = +$(id).value;
+  saveCost(); if (BOOK) run(); else renderCost(); });
+$('ncAdd').onclick = () => { const c = $('ncCode').value.trim().toUpperCase(); if (!c || !(+$('ncG').value > 0)) return alert('ใส่รหัสและต้นทุน G');
+  COST.items[c] = Object.assign(COST.items[c] || {}, { unit: $('ncUnit').value, F: +$('ncF').value || 1, G: +$('ncG').value }); ['ncCode', 'ncF', 'ncG'].forEach(id => $(id).value = ''); saveCost(); if (BOOK) run(); else renderCost(); };
+renderCost();
 $('multAdd').onclick = () => { const c = $('multCode').value.trim().toUpperCase(), v = +$('multVal').value; if (!c || !(v > 0)) return alert('ใส่รหัสและจำนวนหน่วย SAP ให้ครบ'); MULT[c] = v; saveMult(); $('multCode').value = $('multVal').value = ''; run(); };
 const getCfg = () => { const c = { headerRow: +$('hdr').value, code: +$('c_code').value, unit: +$('c_unit').value, pack: +$('c_pack').value, mult: MULT, dec: +$('sapDec').value }; CHANNELS.forEach(x => c[x.key] = +$('c_' + x.key).value); return c; };
 
@@ -931,11 +1001,11 @@ async function run() {
   $('runBtn').disabled = true; $('runMsg').textContent = 'กำลังคำนวณ…';
   try {
     const cfg = getCfg(), tabs = CHANNELS.map(c => +$('t_' + c.key).value);
-    SRC = buildSrc(cfg); renderOvr(); renderAlias();
+    SRC = buildSrc(cfg); renderOvr(); renderAlias(); renderCost();
     if (new Set(tabs).size !== tabs.length) throw new Error('เลือกแท็บปลายทางซ้ำกัน');
     if (tabs.includes(0)) throw new Error('แท็บปลายทางต้องไม่ใช่แท็บ Price List');
     const grids = []; for (const t of tabs) grids.push(await BOOK.grid(BOOK.sheets[t].path));
-    PLANS = buildPlan(SRC, cfg, grids); PLANS.forEach((p, i) => p.tab = BOOK.sheets[tabs[i]]);
+    PLANS = buildPlan(SRC, cfg, grids); PLANS.forEach((p, i) => p.tab = BOOK.sheets[tabs[i]]); applyEdits(PLANS);
     { // รายการที่หน่วยใน Price List ต่างจาก SAP (ดูจากแท็บแรก)
       const items = readItems(SRC, cfg), sapU = new Map(); for (const [r, row] of grids[0]) if (r > 1) sapU.set(normCode(row.get(1)), row.get(9) ?? row.get(8) ?? '');
       const nu = x => String(x ?? '').toUpperCase().replace(/\s+/g, '');
@@ -951,21 +1021,39 @@ $('runBtn').onclick = run;
 $('shown').onchange = async () => { if (!BOOK) return; SRC0 = await BOOK.grid(BOOK.sheets[0].path, $('shown').checked); await run(); };
 
 let FILTER = 'blank';
+/* ---- แก้ราคามือในตารางผลลัพธ์ (ต่อแท็บ+รหัส) · จำไว้ต่อชื่อไฟล์ ---- */
+let SAPEDIT = (() => { const o = LS.get('pricekg-sapedit-v1', null); return o && o.edits ? o : { file: '', edits: {} }; })();
+const saveEdit = () => LS.set('pricekg-sapedit-v1', SAPEDIT);
+function applyEdits(plans) {
+  if (SAPEDIT.file !== FILENAME) { SAPEDIT = { file: FILENAME, edits: {} }; saveEdit(); }
+  const E = SAPEDIT.edits;
+  plans.forEach(p => { p.rows.forEach(x => { const v = E[p.tab.name + '|' + x.code]; if (v == null) return;
+    x.auto = x.kind === 'blank' ? `ว่าง — ${x.reason}` : x.val; x.manual = true; x.val = v;
+    x.kind = 'changed'; x.write = v; x.back = null; });
+    const st = { changed: 0, same: 0, blank: 0, warn: 0 }; p.rows.forEach(x => { st[x.kind]++; if (x.warn && !x.manual) st.warn++; }); st.manual = p.rows.filter(x => x.manual).length; p.stat = st; });
+}
 function renderResults() {
   $('stats').innerHTML = PLANS.map(p => `<div class="stat"><h3>${h(p.tab.name)}</h3>
     <div><span>ใส่ราคาใหม่</span><b>${p.stat.changed}</b></div>
     <div><span>ราคาเท่าเดิม (ไม่แก้)</span><b>${p.stat.same}</b></div>
     <div class="y"><span>ปล่อยว่าง + ไฮไลต์</span><b>${p.stat.blank}</b></div>
-    <div class="y"><span>⚠ ใส่ราคาแล้ว แต่ควรดู</span><b>${p.stat.warn}</b></div></div>`).join('');
-  const f = [['blank', 'ต้องแก้เอง'], ['warn', '⚠ ควรดู'], ['changed', 'ราคาใหม่'], ['same', 'เท่าเดิม'], ['all', 'ทั้งหมด']];
+    <div class="y"><span>⚠ ใส่ราคาแล้ว แต่ควรดู</span><b>${p.stat.warn}</b></div>${p.stat.manual ? `<div><span>✎ แก้มือ</span><b>${p.stat.manual}</b></div>` : ''}</div>`).join('');
+  const nEd = Object.keys(SAPEDIT.edits).length;
+  $('editBar').innerHTML = nEd ? `✎ แก้ราคามือไว้ ${nEd} รายการ (จำไว้กับไฟล์ ${h(FILENAME)}) — จะลงในไฟล์ตอนกดดาวน์โหลด <button class="ghost sm" id="editClr">ล้างที่แก้มือทั้งหมด</button>` : '<small class="mute">💡 แถวที่ว่าง / ⚠ ควรดู พิมพ์ราคาต่อหน่วย SAP ในช่อง "ราคาใหม่ต่อหน่วย" ได้เลย แล้วกดดาวน์โหลด ราคาที่แก้จะลงในไฟล์ให้ (ลบตัวเลขออก = กลับไปใช้ค่าที่แอพคำนวณ)</small>';
+  if (nEd) $('editClr').onclick = () => { if (!confirm('ล้างราคาที่แก้มือทั้งหมด?')) return; SAPEDIT.edits = {}; saveEdit(); run(); };
+  const f = [['blank', 'ต้องแก้เอง'], ['warn', '⚠ ควรดู'], ['manual', '✎ แก้มือ'], ['changed', 'ราคาใหม่'], ['same', 'เท่าเดิม'], ['all', 'ทั้งหมด']];
   $('filterTabs').innerHTML = f.map(([k, l]) => `<button data-k="${k}" class="${k === FILTER ? 'on' : ''}">${l}</button>`).join('');
   $('filterTabs').querySelectorAll('button').forEach(b => b.onclick = () => { FILTER = b.dataset.k; renderResults(); });
   const fmt = v => isNum(v) ? (+v.toFixed(4)).toString() : '';
-  const rows = PLANS.flatMap(p => p.rows.filter(x => FILTER === 'all' || (FILTER === 'warn' ? x.warn : x.kind === FILTER)).map(x => ({ ...x, tab: p.tab.name })));
+  const rows = PLANS.flatMap(p => p.rows.filter(x => FILTER === 'all' || (FILTER === 'warn' ? x.warn || (x.manual && x.auto && !/^ว่าง/.test(x.auto)) : FILTER === 'manual' ? x.manual : FILTER === 'blank' ? x.kind === 'blank' || (x.manual && /^ว่าง/.test(x.auto)) : x.kind === FILTER)).map(x => ({ ...x, tab: p.tab.name })));
   $('tbl').innerHTML = `<tr><th>แท็บ</th><th>แถว</th><th>รหัส</th><th>ชื่อสินค้า</th><th>หน่วย</th><th>แพคไซส์</th><th>ราคา/แพค (แท็บ 1)</th><th>ราคาเดิม</th><th>ราคาใหม่ต่อหน่วย (E/F)</th><th>เช็คกลับ ×แพค</th><th>หมายเหตุ</th></tr>` +
     (rows.length ? rows.slice(0, 3000).map(x => `<tr class="${x.kind === 'blank' || x.warn ? 'hl' : ''}"><td>${h(x.tab)}</td><td class="num">${x.r}</td><td>${h(x.code)}</td><td>${h(x.name)}</td>
       <td>${h(x.unit ?? '')}${x.sapUnit && x.unit !== x.sapUnit ? ` <small class="mute">/ SAP ${h(x.sapUnit)}</small>` : ''}</td><td class="num">${fmt(x.pack)}${x.mult > 1 ? ` <small class="ok">× ${x.mult}</small>` : ''}</td><td class="num">${fmt(x.perPack)}</td><td>${h(x.oldE ?? '')}</td>
-      <td>${x.kind === 'blank' ? `<i>ว่าง — ${h(x.reason)}</i>` : h(x.val)}</td><td class="num">${x.back ? (x.warn && /SAP คิดกลับ/.test(x.warn) ? '⚠ ' : '✓ ') + x.back : ''}</td><td>${h(x.warn || '')}</td></tr>`).join('') : `<tr><td colspan="11"><small class="mute">ไม่มีรายการ</small></td></tr>`);
+      <td>${x.kind === 'blank' || x.warn || x.manual ? `<input class="sapin${x.manual ? ' man' : ''}" type="number" step="any" min="0" data-tab="${h(x.tab)}" data-code="${h(x.code)}" value="${x.manual ? h(String(x.val).replace(/^THB\s*/, '')) : ''}" placeholder="${x.kind === 'blank' ? 'ว่าง' : h(String(x.val).replace(/^THB\s*/, ''))}">${x.manual ? `<br><small class="mute">แอพคำนวณ: ${h(x.auto)}</small>` : x.kind === 'blank' ? `<br><small class="mute">${h(x.reason)}</small>` : ''}` : h(x.val)}</td><td class="num">${x.manual ? '✎ แก้มือ' : x.back ? (x.warn && /SAP คิดกลับ/.test(x.warn) ? '⚠ ' : '✓ ') + x.back : ''}</td><td>${h(x.warn || '')}</td></tr>`).join('') : `<tr><td colspan="11"><small class="mute">ไม่มีรายการ</small></td></tr>`);
+  $('tbl').querySelectorAll('input.sapin').forEach(i => i.onchange = () => {
+    const k = i.dataset.tab + '|' + i.dataset.code, v = i.value.trim();
+    if (v === '') delete SAPEDIT.edits[k]; else if (+v > 0) SAPEDIT.edits[k] = fmtPrice(+v, +$('sapDec').value); else return alert('ราคาต้องมากกว่า 0');
+    SAPEDIT.file = FILENAME; saveEdit(); setTimeout(run, 0); });
   $('resCard').classList.remove('hidden');
 }
 $('dlBtn').onclick = async () => {
