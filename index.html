@@ -73,6 +73,7 @@
   @media print{body.printfix > *:not(main){display:none!important}body.printfix main > *:not(#p3){display:none!important}body.printfix #p3 > *:not(#fixCard){display:none!important}body.printfix #fixCard .sum{display:none}body.printfix #fixBox{display:block!important}body.printfix nav,body.printfix header,body.printfix footer{display:none!important}}
   details.costbox{margin-top:12px;border:1px dashed var(--brand);border-radius:10px;padding:10px 12px}details.costbox summary{cursor:pointer;color:var(--brand)}
   .costpar .inp{width:120px;display:block;margin-top:3px}#costTbl input{width:90px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;font:inherit}
+  .zsw{display:inline-flex;align-items:center;gap:6px;cursor:pointer;padding:6px 10px;border:1px solid var(--line);border-radius:999px}.zsw input{display:none}.zknob{width:34px;height:18px;border-radius:9px;background:#ccc;position:relative;transition:.2s}.zknob:after{content:'';position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:.2s}.zsw input:checked+.zknob{background:#c0392b}.zsw input:checked+.zknob:after{left:18px}
   .sapin{width:110px;padding:4px 6px;border:1px solid #e0b100;border-radius:6px;font:inherit;background:#fff}.sapin.man{border-color:var(--brand);background:#eaf6ee;font-weight:600}
   .inp{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:15px}
   #multTbl input{width:90px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;text-align:right}
@@ -170,8 +171,9 @@
       <div class="stats" id="stats"></div>
       <div class="row" style="margin-top:14px">
         <button class="primary" id="dlSap">⬇ ไฟล์อัปเข้า SAP (5 แท็บ เรียงตาม SAP)</button>
-        <select id="sapZero" class="inp" style="width:auto"><option value="">ตัวที่ไม่มีราคา → ช่องว่าง</option><option value="1">ตัวที่ใน SAP มีราคาค้าง แต่ Price List ไม่มี → ใส่ 0 (ล้างราคา)</option></select>
+        <label class="zsw"><input type="checkbox" id="sapZero"><span class="zknob"></span> <b>ล้างราคาค้างใน SAP (ใส่ 0)</b> <small class="mute" id="zState">ปิด — ตัวที่ไม่มีราคาเป็นช่องว่าง (SAP คงราคาเดิมไว้)</small></label>
         <button class="ghost" id="dlBtn">⬇ ไฟล์ Price List + แท็บ SAP (แบบเดิม)</button>
+        <details id="zBox" class="costbox hidden" style="flex-basis:100%"><summary id="zSum"></summary><p class="hint">ติ๊กออก = ไม่ใส่ 0 ตัวนั้น (SAP คงราคาเดิม) · ใช้เมื่อเดือนนี้ไม่ได้ทำราคาบางตัวใหม่</p><div class="row"><button class="ghost sm" id="zAll">ติ๊กทั้งหมด</button><button class="ghost sm" id="zNone">เอาออกทั้งหมด</button></div><div class="tablewrap" style="max-height:340px;margin-top:6px"><table id="zTbl"></table></div></details>
         <small class="mute" style="flex-basis:100%" id="dlSapInfo">ไฟล์อัปเข้า SAP = หน้าตาเหมือนไฟล์ที่ดึงจาก SAP ทุกแถว (เรียงตามรายการ SAP ล่าสุดของแต่ละแท็บ) · ตัวที่ไม่มีราคาเป็นช่องว่าง</small>
       </div>
       <div class="tabs" id="filterTabs"></div>
@@ -1075,14 +1077,35 @@ function renderResults() {
     const k = i.dataset.tab + '|' + i.dataset.code, v = i.value.trim();
     if (v === '') delete SAPEDIT.edits[k]; else if (+v > 0) SAPEDIT.edits[k] = fmtPrice(+v, +$('sapDec').value); else return alert('ราคาต้องมากกว่า 0');
     SAPEDIT.file = FILENAME; saveEdit(); setTimeout(run, 0); });
+  renderZero();
   $('resCard').classList.remove('hidden');
 }
+/* ---- สวิตช์ใส่ 0 ล้างราคาค้าง (ค่าเริ่มต้น = ปิด ทุกครั้งที่เปิดแอพ) ---- */
+const ZOFF = new Set();
+/** ตัวที่ใน SAP มีราคา (ตามไฟล์ที่ดึงจาก SAP) แต่ Price List รอบนี้ไม่มีราคา */
+function zeroCands(p) {
+  const tpl = sapTpl(), tab = SAP_TABS[CHANNELS.indexOf(p.ch)] || p.tab.name, pr = new Set(((tpl.tab && tpl.tab[tab] && tpl.tab[tab].priced) || []).map(c => c.toUpperCase()));
+  const has = new Set(p.rows.filter(x => x.kind !== 'blank' && x.val).map(x => String(x.code).toUpperCase())), nm = new Map(tplRows(tpl, tab).filter(Boolean).map(x => [String(x[0]).toUpperCase(), x[1]]));
+  return [...pr].filter(c => !has.has(c)).map(code => ({ tab, code, name: nm.get(code) || '' }));
+}
+function renderZero() {
+  const on = $('sapZero').checked; $('zBox').classList.toggle('hidden', !on || !PLANS || !PLANS.length);
+  $('zState').textContent = on ? 'เปิด — ตัวที่ติ๊กไว้ด้านล่างจะใส่ THB 0.00' : 'ปิด — ตัวที่ไม่มีราคาเป็นช่องว่าง (SAP คงราคาเดิมไว้)';
+  if (!on || !PLANS) return;
+  const all = PLANS.flatMap(zeroCands), n = all.filter(z => !ZOFF.has(z.tab + '|' + z.code)).length;
+  $('zSum').innerHTML = `<b>จะใส่ 0 ล้างราคา ${n} จาก ${all.length} ตัว</b> <span class="mute">(กดเพื่อดู/เลือก)</span>`;
+  $('zTbl').innerHTML = '<tr><th></th><th>แท็บ</th><th>รหัส</th><th>ชื่อสินค้า</th></tr>' + all.map(z => `<tr><td><input type="checkbox" data-z="${h(z.tab + '|' + z.code)}" ${ZOFF.has(z.tab + '|' + z.code) ? '' : 'checked'}></td><td>${h(z.tab)}</td><td>${h(z.code)}</td><td>${h(z.name)}</td></tr>`).join('');
+  $('zTbl').querySelectorAll('[data-z]').forEach(c => c.onchange = () => { c.checked ? ZOFF.delete(c.dataset.z) : ZOFF.add(c.dataset.z); renderZero(); });
+}
+$('sapZero').onchange = renderZero;
+$('zAll').onclick = () => { ZOFF.clear(); renderZero(); };
+$('zNone').onclick = () => { PLANS.flatMap(zeroCands).forEach(z => ZOFF.add(z.tab + '|' + z.code)); renderZero(); };
 /** ไฟล์สำหรับอัปเข้า SAP: 5 แท็บ คอลัมน์ A–I เหมือนไฟล์ export · ลำดับแถวตามแม่แบบ SAP ของแต่ละแท็บ · ราคาจับตามรหัส */
 function sapOnlyFiles(plans) {
   const tpl = sapTpl(), files = [], info = [];
   const cell = (ref, v) => typeof v === 'number' ? `<c r="${ref}"><v>${v}</v></c>` : v === '' || v == null ? '' : `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
   plans.forEach((p, i) => {
-    const tab = SAP_TABS[CHANNELS.indexOf(p.ch)] || p.tab.name, price = new Map(), zero = $('sapZero').value === '1' ? new Set(((tpl.tab && tpl.tab[tab] && tpl.tab[tab].priced) || []).map(c => c.toUpperCase())) : new Set(); let nz = 0;
+    const tab = SAP_TABS[CHANNELS.indexOf(p.ch)] || p.tab.name, price = new Map(), zero = $('sapZero').checked ? new Set(zeroCands(p).filter(z => !ZOFF.has(tab + '|' + z.code)).map(z => z.code)) : new Set(); let nz = 0;
     p.rows.forEach(x => { if (x.kind !== 'blank' && x.val) price.set(String(x.code).toUpperCase(), x.val); });
     const list = tplRows(tpl, tab), seen = new Set(), rows = [`<row r="1">${tpl.head.map((v, k) => cell(colName(k + 1) + 1, v)).join('')}</row>`]; let n = 0;
     list.forEach((x, k) => { const r = k + 2; if (!x) { rows.push(`<row r="${r}">${cell('C' + r, tab)}</row>`); return; }
@@ -1109,8 +1132,6 @@ async function sapOnlyXlsx(plans) {
   for (let i = 0; i < files.length; i++) await put(`xl/worksheets/sheet${i + 1}.xml`, files[i].xml);
   return { blob: writeZip(b.entries), info };
 }
-try { $('sapZero').value = localStorage.getItem('pricekg-sapzero') || ''; } catch (e) {}
-$('sapZero').onchange = () => { try { localStorage.setItem('pricekg-sapzero', $('sapZero').value); } catch (e) {} };
 $('dlSap').onclick = async () => {
   $('dlSap').disabled = true; const t = $('dlSap').textContent; $('dlSap').textContent = 'กำลังสร้างไฟล์…';
   try {
