@@ -253,7 +253,7 @@
     <div class="nav"><button class="ghost" data-go="2">← กลับไปเพิ่ม/เปลี่ยนไฟล์</button><button class="ghost" id="csvBtn">ตารางราคาทุกช่องทาง (.csv)</button></div>
   </div>
 </main>
-<footer>จัดทำโดย Suphason.w</footer>
+<footer>จัดทำโดย Suphatson.w</footer>
 
 
 <script id="core">
@@ -1314,7 +1314,7 @@ function fixRows() { const all = $('fixAll') && $('fixAll').checked; return PLAT
 function renderFix() {
   const L = fixRows(), by = {}; L.forEach(x => (by[x.plat] = by[x.plat] || []).push(x));
   $('fixSum').textContent = L.length ? `${L.length} รายการ · ` + Object.keys(by).map(k => `${k} ${by[k].length}`).join(' · ') : 'ไม่มีรายการที่ต้องแก้มือ';
-  $('fixBox').innerHTML = `<div class="fixhead"><b>รายการที่ต้องแก้ราคาเอง</b> · พิมพ์เมื่อ ${new Date().toLocaleString('th-TH')} · จัดทำโดย Suphason.w</div>` + Object.keys(by).map(k => `<h3 class="fixh">${h(k)} <small class="mute">(${by[k].length} รายการ · ${h(by[k][0].file)})</small></h3>
+  $('fixBox').innerHTML = `<div class="fixhead"><b>รายการที่ต้องแก้ราคาเอง</b> · พิมพ์เมื่อ ${new Date().toLocaleString('th-TH')} · จัดทำโดย Suphatson.w</div>` + Object.keys(by).map(k => `<h3 class="fixh">${h(k)} <small class="mute">(${by[k].length} รายการ · ${h(by[k][0].file)})</small></h3>
     <table class="fixt"><tr><th>แถว</th><th>รหัส</th><th>ชื่อสินค้า</th><th>ราคาปัจจุบัน</th><th>ราคาที่แก้</th><th>เหตุผล</th></tr>${by[k].map(x => `<tr><td class="num">${x.r}</td><td>${h(x.code)}</td><td>${h(x.title.slice(0, 60))}</td><td class="num">${h(x.cur)}</td><td style="min-width:70px"></td><td>${h(x.why)}</td></tr>`).join('')}</table>`).join('');
 }
 $('fixAll').onchange = () => renderFix();
