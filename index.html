@@ -48,6 +48,10 @@
   td.num{text-align:right;font-variant-numeric:tabular-nums}
   tr.hl td{background:var(--warn)}
   .err{color:var(--bad);font-weight:600}
+  #layoutCard{border-left:5px solid var(--brand)}#layoutCard.warn{border-left-color:#e0a800}#layoutCard.bad{border-left-color:var(--bad)}
+  #layoutCard h2{margin:0 0 6px;font-size:16px}#layoutCard ul{list-style:none;margin:6px 0 0;padding:0}#layoutCard li{padding:7px 0;border-top:1px solid var(--line);font-size:13.5px;line-height:1.55}
+  #layoutCard .t-ok{color:var(--brand);font-weight:700}#layoutCard .t-warn{color:var(--warnInk);font-weight:700}#layoutCard .t-bad{color:var(--bad);font-weight:700}#layoutCard .t-info{color:#2c5d8a;font-weight:700}
+  #layoutCard button.sm{margin-left:6px}
   .ok{color:var(--brand);font-weight:600}
   .hidden{display:none}
   small.mute{color:var(--mute)}
@@ -68,6 +72,8 @@
   .ovrin{align-items:flex-end}.ovrin .inp{width:110px;display:block;margin-top:3px}
   .fgin{width:110px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;font:inherit;font-size:13px}
   details.tplbox{margin-top:10px;font-size:14px}details.tplbox summary{cursor:pointer;color:var(--brand)}
+  .tplp{border-top:1px solid var(--line);padding:8px 0}.tplp .tl{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:600}.tplp textarea{width:100%;min-height:54px;max-height:120px;font:12px/1.4 monospace;margin-top:4px;box-sizing:border-box}
+  .tplp .st{font-size:12.5px;margin-top:3px}details.tplalt{margin:8px 0}details.tplalt summary{font-size:13px;color:#666}
   .szin{width:70px;padding:3px 6px;border:1px solid var(--brand);border-radius:6px;font:inherit;font-size:12.5px}
   .fixh{font-size:15px;margin:14px 0 6px}.fixt{width:100%;border-collapse:collapse;font-size:13px}.fixt th,.fixt td{border:1px solid #ccd5cb;padding:4px 6px;text-align:left}.fixt th{background:#e8f1e6}.fixhead{margin-top:10px}
   @media print{body.printfix > *:not(main){display:none!important}body.printfix main > *:not(#p3){display:none!important}body.printfix #p3 > *:not(#fixCard){display:none!important}body.printfix #fixCard .sum{display:none}body.printfix #fixBox{display:block!important}body.printfix nav,body.printfix header,body.printfix footer{display:none!important}}
@@ -141,10 +147,13 @@
       <div id="drop" class="drop"><b>แตะเพื่อเลือกไฟล์</b> หรือลากไฟล์มาวางตรงนี้<br><small class="mute">ไฟล์ถูกประมวลผลในเครื่องนี้เท่านั้น ไม่ถูกส่งไปที่ไหน</small></div>
       <input id="file" type="file" accept=".xlsx" class="hidden">
       <p id="fileInfo" class="hint"></p>
-      <details class="tplbox"><summary>📋 รายการสินค้า SAP ที่ใช้สร้างแท็บ: <b id="tplInfo"></b></summary>
-        <p class="hint">ต้องเรียงตรงกับ SAP ทุกบรรทัด เพราะเวลาคัดลอกคอลัมน์ราคาไปวางใน SAP จะวางตามลำดับบรรทัด ถ้า SAP มีสินค้าเพิ่ม/ลด ราคาจะเลื่อนบรรทัด<br>
-        วิธีอัปเดต: ใน SAP เปิดหน้า Price List (เช่น 06_Mart_Gross) → Export เป็น Excel → เลือกไฟล์นั้นที่นี่ แล้วใส่ไฟล์ Price List ใหม่อีกครั้ง</p>
-        <div class="row"><label class="pick" style="flex:1"><input type="file" accept=".xlsx" id="tplFile"><span>เลือกไฟล์ที่ export จาก SAP</span></label><button class="ghost sm" id="tplReset">ใช้ค่าเริ่มต้น</button></div>
+      <details class="tplbox" id="tplBox"><summary>📋 รายการสินค้า SAP ที่ใช้สร้างแท็บ: <b id="tplInfo"></b></summary>
+        <p class="hint">ต้องเรียงตรงกับ SAP ทุกบรรทัด เพราะเวลาคัดลอกคอลัมน์ราคาไปวางใน SAP จะวางตามลำดับบรรทัด ถ้า SAP มีสินค้าเพิ่ม/ลดระหว่างเดือน ราคาจะเลื่อนบรรทัด → <b>อัปเดตรายการทุกเดือน (หรือเมื่อมีสินค้าเพิ่ม/ลด)</b></p>
+        <p class="hint"><b>วิธี:</b> ใน SAP เปิดหน้า Price List แต่ละอัน → คลิกในตาราง → Ctrl+A → Ctrl+C → วางในช่องของ Price List นั้น (ต้องก๊อปแถวหัวคอลัมน์ “Item No.” มาด้วย) · วางเฉพาะอันที่เปลี่ยนก็ได้ อันที่ไม่วางใช้รายการเดิม</p>
+        <div id="tplPaste"></div>
+        <div class="row"><button id="tplApply" disabled>✅ ใช้รายการที่วางไว้</button><button class="ghost sm" id="tplClear">ล้างช่องที่วาง</button><button class="ghost sm" id="tplReset">ใช้ค่าเริ่มต้น</button></div>
+        <details class="tplalt"><summary>หรือเลือกไฟล์ Excel ที่ export จาก SAP (ได้ทุกแท็บในไฟล์เดียว)</summary>
+          <div class="row"><label class="pick" style="flex:1"><input type="file" accept=".xlsx" id="tplFile"><span>เลือกไฟล์ที่ export จาก SAP</span></label></div></details>
         <p class="hint" id="tplMsg"></p></details>
       <label class="chk"><input type="checkbox" id="shown" checked> <span><b>ใช้ราคาตามที่แสดงใน Price List</b> — ปัดตามรูปแบบตัวเลขในไฟล์ (ราคาที่แสดงเป็นบาทเต็ม เช่น 89.06 → 89) แล้วค่อยหารแพคไซส์ ทำให้ราคาใน SAP × แพคไซส์ = ราคาในแท็บ 1 พอดี<br><small class="mute">ไม่ติ๊ก = แบบเดิม: ใช้ค่าจริงในเซลล์ตามที่คำนวณไว้ ไม่ปัด</small></span></label>
       <label class="f" style="max-width:340px;margin-top:10px">ทศนิยมราคาใน SAP<select id="sapDec"><option value="6">6 ตำแหน่ง (แนะนำ — คูณกลับตรงที่สุด)</option><option value="4">4 ตำแหน่ง</option><option value="2">2 ตำแหน่ง</option></select></label>
@@ -166,6 +175,7 @@
       </details>
     </section>
 
+    <section class="card hidden" id="layoutCard"></section>
     <section class="card hidden" id="resCard">
       <h2>ผลลัพธ์ — ราคาต่อ KG ในแท็บ SAP (คอลัมน์ E และ F)</h2>
       <div class="stats" id="stats"></div>
@@ -414,6 +424,7 @@ function detectSource(grid) {
       res.pack = find(/pack\s*size|แพ[คก]ไซ|ขนาดแพ็?[คก]/i) ?? res.pack;
       res.unit = find(/^\s*unit\s*$|^หน่วย/i) ?? res.unit;
       CHANNELS.forEach(c => { const f = find(c.re); if (f) res[c.key] = f; });
+      if (!find(/ภูเก็ต|phuket/i)) res.phuket = res.mart; // ภูเก็ต = ราคา Grab Mart เสมอ (ไม่ผูกกับตัวอักษรคอลัมน์ตายตัว)
       break;
     }
   }
@@ -721,23 +732,43 @@ function allPricesCsv(items) {
 // แม่แบบรายการสินค้า SAP (จากไฟล์ Price_List_Dec_2026) — แท็บ Cash / Mart / Line OA / E Com
 let SAP_TPL = null;
 const sapTpl = () => SAP_TPL || (SAP_TPL = (() => { try { const v = localStorage.getItem('pricekg-saptpl-v3'); if (v) return JSON.parse(v); } catch (e) {} return JSON.parse(document.getElementById('saptpl').textContent); })());
+/** แปลงตาราง (แถว→คอลัมน์) ที่ได้จาก SAP เป็นรายการสินค้าเรียงตามลำดับใน SAP · null = ไม่พบหัวคอลัมน์ Item No. */
+function sapListFromGrid(g, noHdr) {
+  let hdr = 0, cols = null, cPrice = 6;
+  for (const [r, row] of g) { if (r > 15) break; const col = re => { for (const [c, v] of row) if (typeof v === 'string' && re.test(v.trim())) return c; return null; };
+    const cCode = col(/^item\s*no/i); if (cCode) { hdr = r; cols = { code: cCode, desc: col(/^item\s*desc/i), inv: col(/^inventory\s*uom/i), pu: col(/^pricing\s*unit/i) }; cPrice = col(/^price$/i) || 6; break; } }
+  if (!cols) { if (!noHdr) return null; cols = { code: 1, desc: 2, inv: 8, pu: 9 }; }   // ไม่มีแถวหัว → ใช้ลำดับคอลัมน์มาตรฐานของหน้า Price List
+  const max = g.size ? Math.max(...g.keys()) : 0, rows = [], priced = [], hasHdr = !!hdr;
+  for (let r = hdr + 1; r <= max; r++) { const x = g.get(r) || new Map(), code = x.get(cols.code);
+    if (code == null || String(code).trim() === '') { rows.push(null); continue; }
+    const cd = typeof code === 'string' ? code.trim() : code;
+    { const pv = x.get(cPrice), pn = typeof pv === 'number' ? pv : parseFloat(String(pv ?? '').replace(/[^\d.\-]/g, '')); if (pn > 0) priced.push(String(cd)); }
+    const inv = cols.inv ? String(x.get(cols.inv) ?? '').trim() : '', pu = cols.pu ? String(x.get(cols.pu) ?? inv).trim() : inv, a = [cd, cols.desc ? String(x.get(cols.desc) ?? '') : '', inv]; if (pu !== inv) a.push(pu); rows.push(a); }
+  return { rows, priced, hasHdr };
+}
+/** วางข้อความที่ก๊อปจากตาราง SAP (คั่นด้วย Tab) → ตาราง */
+function sapGridFromPaste(text) {
+  const lines = String(text).replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n');
+  return new Map(lines.map((ln, i) => [i + 1, new Map(ln.split('\t').map((v, j) => [j + 1, v.trim() === '' ? '' : v.replace(/^"(.*)"$/, '$1')]).filter(([, v]) => v !== ''))]));
+}
+/** รวมรายการของแต่ละแท็บ (ที่ให้มาใหม่) เข้ากับแม่แบบเดิม — แท็บที่ไม่ได้ให้ใหม่ใช้รายการเดิม */
+function tplMerge(fresh, ver) {
+  const base = JSON.parse(document.getElementById('saptpl').textContent), cur = sapTpl(), lists = {}, upd = Object.assign({}, cur.upd || {}), now = new Date().toISOString();
+  for (const n of SAP_TABS) lists[n] = fresh[n] ? fresh[n].rows : tplRows(cur, n);
+  const t = tplFromLists(lists, ver, base);
+  for (const n of SAP_TABS) { if (!t.tab[n]) continue; t.tab[n].priced = fresh[n] ? fresh[n].priced : ((cur.tab && cur.tab[n] && cur.tab[n].priced) || []); if (fresh[n]) upd[n] = now; }
+  t.upd = upd; return t;
+}
+const tabCodes = (tpl, n) => new Set(tplRows(tpl, n).filter(Boolean).map(x => String(x[0])));
 /** อ่านรายการสินค้าจากไฟล์ที่ export จาก SAP (หัวคอลัมน์ Item No. / Item Description / Inventory UoM / Pricing Unit) → แม่แบบใหม่ เรียงตามลำดับใน SAP */
 async function sapTplFromFile(buf, name) {
-  const book = await Book.open(buf), base = JSON.parse(document.getElementById('saptpl').textContent), lists = {}, priced = {};
+  const book = await Book.open(buf), fresh = {};
   for (const sh of book.sheets) {
     const ti = SAP_TAB_RE.findIndex(re => re.test(sh.name)); if (ti < 0) continue;
-    const g = await book.grid(sh.path); let hdr = 0, cols = null;
-    for (const [r, row] of g) { if (r > 15) break; const col = re => { for (const [c, v] of row) if (typeof v === 'string' && re.test(v.trim())) return c; return null; };
-      const cCode = col(/^item\s*no/i); if (cCode) { hdr = r; cols = { code: cCode, desc: col(/^item\s*desc/i), inv: col(/^inventory\s*uom/i), pu: col(/^pricing\s*unit/i) }; break; } }
-    if (!cols) continue; const max = Math.max(...g.keys()), rows = [], cPrice = (() => { for (const [c, v] of g.get(hdr)) if (typeof v === 'string' && /^price$/i.test(v.trim())) return c; return 6; })(); priced[SAP_TABS[ti]] = [];
-    for (let r = hdr + 1; r <= max; r++) { const x = g.get(r) || new Map(), code = x.get(cols.code);
-      if (code == null || code === '') { rows.push(null); continue; }
-      { const pv = x.get(cPrice), pn = typeof pv === 'number' ? pv : parseFloat(String(pv ?? '').replace(/[^\d.\-]/g, '')); if (pn > 0) priced[SAP_TABS[ti]].push(String(code)); }
-      const inv = cols.inv ? x.get(cols.inv) ?? '' : '', pu = cols.pu ? x.get(cols.pu) ?? inv : inv, a = [code, cols.desc ? String(x.get(cols.desc) ?? '') : '', String(inv)]; if (String(pu) !== String(inv)) a.push(String(pu)); rows.push(a); }
-    lists[SAP_TABS[ti]] = rows;
+    const r = sapListFromGrid(await book.grid(sh.path)); if (r) fresh[SAP_TABS[ti]] = r;
   }
-  if (!Object.keys(lists).length) throw new Error('ไม่พบแท็บ SAP (114_ / 06_ / 05_ / 115_ / 120_) ที่มีหัวคอลัมน์ "Item No." — ใช้ไฟล์ที่ export จากหน้า Price List ใน SAP');
-  const t = tplFromLists(lists, name.replace(/\.xlsx$/i, '') + ' (' + new Date().toLocaleDateString('th-TH') + ')', base); for (const n in priced) if (t.tab[n]) t.tab[n].priced = priced[n]; return t;
+  if (!Object.keys(fresh).length) throw new Error('ไม่พบแท็บ SAP (114_ / 06_ / 05_ / 115_ / 120_) ที่มีหัวคอลัมน์ "Item No." — ใช้ไฟล์ที่ export จากหน้า Price List ใน SAP');
+  return tplMerge(fresh, name.replace(/\.xlsx$/i, '') + ' (' + new Date().toLocaleDateString('th-TH') + ')');
 }
 /** รวมรายการแต่ละแท็บเป็นแม่แบบ: rows = แท็บที่ยาวสุด · tab[ชื่อ] = { skip: รหัสที่แท็บนี้ไม่มี, pad: แถวว่างท้าย } หรือ { full: รายการทั้งหมด } ถ้าลำดับต่างกัน */
 function tplFromLists(lists, ver, base) {
@@ -809,7 +840,7 @@ if (typeof module !== 'undefined') module.exports = { Book, detectSource, buildP
 <script>
 /* ================= UI ================= */
 const $ = id => document.getElementById(id);
-let BUF = null, BOOK = null, SRC = null, SRC0 = null, PLANS = null, FILENAME = '', ADDED_SAP = false;
+let LAST_FILE = null, BUF = null, BOOK = null, SRC = null, SRC0 = null, PLANS = null, FILENAME = '', ADDED_SAP = false;
 const h = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const stamp = () => { const d = new Date(); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; };
 
@@ -842,15 +873,47 @@ const unlock = () => {
 };
 
 /* ================= หน้า 1: Price List → ไฟล์ SAP ================= */
-const showTpl = () => { const t = sapTpl(); $('tplInfo').textContent = t.ver + ' · ' + t.rows.length.toLocaleString() + ' รายการ'; };
+const fmtD = iso => iso ? new Date(iso).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) : 'ค่าเริ่มต้น';
+const showTpl = () => {
+  const t = sapTpl(); $('tplInfo').textContent = t.ver + ' · ' + t.rows.length.toLocaleString() + ' รายการ';
+  if (!$('tplPaste').children.length) $('tplPaste').innerHTML = SAP_TABS.map((n, i) => `<div class="tplp"><div class="tl"><span>${h(n)}</span><span class="mute" id="tpu_${i}"></span></div><textarea id="tpt_${i}" spellcheck="false" placeholder="วางข้อมูลที่ก๊อปจาก SAP (Price List ${h(n)}) ที่นี่"></textarea><div class="st" id="tps_${i}"></div></div>`).join('');
+  SAP_TABS.forEach((n, i) => { const rows = tplRows(t, n), c = rows.filter(Boolean).length, pr = ((t.tab[n] && t.tab[n].priced) || []).length; $('tpu_' + i).textContent = `ใช้อยู่: ${c.toLocaleString()} รายการ · มีราคา ${pr.toLocaleString()} · อัปเดต ${fmtD(t.upd && t.upd[n])}`; });
+};
 showTpl();
+let TPL_FRESH = {};
+function tplParseBox(i) {
+  const n = SAP_TABS[i], txt = $('tpt_' + i).value, st = $('tps_' + i); delete TPL_FRESH[n];
+  if (!txt.trim()) { st.innerHTML = ''; return tplBtn(); }
+  if (txt.indexOf('\t') < 0) { st.innerHTML = '<span class="err">ไม่เห็นตาราง (ไม่มีช่องคั่น) — ก๊อปจากตารางใน SAP โดยตรง ไม่ใช่จากรูปหรือข้อความ</span>'; return tplBtn(); }
+  const r = sapListFromGrid(sapGridFromPaste(txt), true), cur = sapTpl();
+  if (!r) { st.innerHTML = '<span class="err">อ่านไม่ได้</span>'; return tplBtn(); }
+  const items = r.rows.filter(Boolean);
+  if (items.length < 5) { st.innerHTML = '<span class="err">พบรายการสินค้าแค่ ' + items.length + ' รายการ — ก๊อปมาไม่ครบ หรือไม่ได้ก๊อปแถวหัวคอลัมน์ “Item No.”</span>'; return tplBtn(); }
+  const nw = new Set(items.map(x => String(x[0]))), old = tabCodes(cur, n), add = [...nw].filter(c => !old.has(c)), del = [...old].filter(c => !nw.has(c)), dupC = items.length - nw.size;
+  const eg = (l) => l.slice(0, 5).join(', ') + (l.length > 5 ? ' …' : '');
+  TPL_FRESH[n] = r;
+  st.innerHTML = `<span class="ok">✓ อ่านได้ ${items.length.toLocaleString()} รายการ · มีราคา ${r.priced.length.toLocaleString()}</span>` + (r.hasHdr ? '' : ' <span class="mute">(ไม่มีแถวหัวคอลัมน์ ใช้ลำดับคอลัมน์มาตรฐาน)</span>') +
+    (add.length || del.length ? `<br>เทียบกับรายการเดิม: <b>เพิ่ม ${add.length}</b>${add.length ? ' (' + h(eg(add)) + ')' : ''} · <b>หาย ${del.length}</b>${del.length ? ' (' + h(eg(del)) + ')' : ''}` : '<br><span class="mute">เหมือนรายการเดิม ไม่มีสินค้าเพิ่ม/หาย</span>') +
+    (dupC ? `<br><span class="err">⚠ มีรหัสซ้ำ ${dupC} แถว (ปกติ SAP ไม่ซ้ำ) — ตรวจว่าวางซ้ำสองรอบหรือเปล่า</span>` : '');
+  tplBtn();
+}
+function tplBtn() { const k = Object.keys(TPL_FRESH).length; $('tplApply').disabled = !k; $('tplApply').textContent = k ? `✅ ใช้รายการที่วางไว้ (${k} Price List)` : '✅ ใช้รายการที่วางไว้'; }
+let tplT = {}; SAP_TABS.forEach((n, i) => { $('tpt_' + i).addEventListener('input', () => { clearTimeout(tplT[i]); tplT[i] = setTimeout(() => tplParseBox(i), 250); }); });
+const tplSave = t => { SAP_TPL = t; let saved = true; try { localStorage.setItem('pricekg-saptpl-v3', JSON.stringify(t)); } catch (x) { saved = false; } return saved; };
+const tplDone = (saved, what) => { showTpl(); $('tplMsg').innerHTML = `<span class="ok">✓ ${what}</span>` + (saved ? '' : ' <span class="err">(เก็บในเครื่องไม่ได้ — ใช้ได้เฉพาะรอบนี้ ต้องวางใหม่ทุกครั้งที่เปิดแอป)</span>') + (FILENAME ? ' <button class="ghost sm" id="tplRedo">↻ สร้างแท็บ SAP ใหม่จากไฟล์ Price List เดิม</button>' : ' — ใส่ไฟล์ Price List เพื่อสร้างแท็บ');
+  const rb = $('tplRedo'); if (rb) rb.onclick = () => { if (LAST_FILE) load(LAST_FILE); else $('tplMsg').textContent = 'ใส่ไฟล์ Price List อีกครั้งเพื่อสร้างแท็บใหม่'; }; };
+$('tplApply').onclick = () => {
+  const names = Object.keys(TPL_FRESH); if (!names.length) return;
+  try { const t = tplMerge(TPL_FRESH, 'วางจาก SAP ' + new Date().toLocaleDateString('th-TH')); const saved = tplSave(t);
+    SAP_TABS.forEach((n, i) => { if (TPL_FRESH[n]) { $('tpt_' + i).value = ''; $('tps_' + i).innerHTML = ''; } }); TPL_FRESH = {}; tplBtn();
+    tplDone(saved, `อัปเดตรายการ ${names.length} Price List แล้ว (${names.join(', ')})`);
+  } catch (err) { $('tplMsg').innerHTML = `<span class="err">${h(err.message)}</span>`; }
+};
+$('tplClear').onclick = () => { SAP_TABS.forEach((n, i) => { $('tpt_' + i).value = ''; $('tps_' + i).innerHTML = ''; }); TPL_FRESH = {}; tplBtn(); $('tplMsg').textContent = ''; };
 $('tplFile').onchange = async e => {
   const f = e.target.files[0]; if (!f) return; $('tplMsg').textContent = 'กำลังอ่าน…';
-  try {
-    const t = await sapTplFromFile(await f.arrayBuffer(), f.name); SAP_TPL = t;
-    try { localStorage.setItem('pricekg-saptpl-v3', JSON.stringify(t)); } catch (x) {}
-    showTpl(); $('tplMsg').innerHTML = `<span class="ok">✓ ใช้รายการจาก SAP ${t.rows.length.toLocaleString()} รายการแล้ว</span> — ใส่ไฟล์ Price List อีกครั้งเพื่อสร้างแท็บใหม่`;
-  } catch (err) { $('tplMsg').innerHTML = `<span class="err">${h(err.message)}</span>`; }
+  try { const t = await sapTplFromFile(await f.arrayBuffer(), f.name); tplDone(tplSave(t), `ใช้รายการจากไฟล์ SAP แล้ว (${t.rows.length.toLocaleString()} รายการ)`); }
+  catch (err) { $('tplMsg').innerHTML = `<span class="err">${h(err.message)}</span>`; }
   e.target.value = '';
 };
 $('tplReset').onclick = () => { try { localStorage.removeItem('pricekg-saptpl-v3'); } catch (x) {} SAP_TPL = null; showTpl(); $('tplMsg').textContent = 'กลับไปใช้รายการเริ่มต้นแล้ว'; };
@@ -864,7 +927,7 @@ async function load(file) {
   $('fileInfo').textContent = 'กำลังอ่านไฟล์…'; ['resCard', 'mapCard', 'nav1'].forEach(id => $(id).classList.add('hidden'));
   PLANS = null; unlock();
   try {
-    FILENAME = file.name; BUF = await file.arrayBuffer();
+    FILENAME = file.name; LAST_FILE = file; BUF = await file.arrayBuffer();
     BOOK = await Book.open(BUF.slice(0)); ADDED_SAP = false;
     if (!BOOK.sheets.length) throw new Error('ไฟล์ไม่มีแท็บ');
     if (!hasSapTabs(BOOK)) { ADDED_SAP = missingSapTabs(BOOK); $('fileInfo').textContent = 'กำลังสร้างแท็บ SAP…'; BUF = await addSapTabs(BUF); BOOK = await Book.open(BUF.slice(0)); }
@@ -1020,11 +1083,88 @@ renderCost();
 $('multAdd').onclick = () => { const c = $('multCode').value.trim().toUpperCase(), v = +$('multVal').value; if (!c || !(v > 0)) return alert('ใส่รหัสและจำนวนหน่วย SAP ให้ครบ'); MULT[c] = v; saveMult(); $('multCode').value = $('multVal').value = ''; run(); };
 const getCfg = () => { const c = { headerRow: +$('hdr').value, code: +$('c_code').value, unit: +$('c_unit').value, pack: +$('c_pack').value, mult: MULT, dec: +$('sapDec').value }; CHANNELS.forEach(x => c[x.key] = +$('c_' + x.key).value); return c; };
 
+
+/* ---- 🔎 ตรวจโครงสร้างไฟล์ Price List — กันคนทำไฟล์เปลี่ยนหน้าตา (คอลัมน์ขยับ/เพิ่ม/ลด · หัวตารางเปลี่ยนคำ · ราคาแบบบวก/ไม่บวกแพ็คเกจ)
+   ไม่เชื่อแค่ "ชื่อหัวคอลัมน์" — เช็คจากตัวเลขจริงด้วย: ราคา Mart/Line/E Com ต้องตรงสูตร (Cash + แพ็คเกจ) ÷ (1 − GP × (1+VAT)) ถ้าไม่ตรงจะหาคอลัมน์ที่ตรงมาเสนอให้
+   จำโครงสร้างของไฟล์ครั้งก่อนไว้ แล้วบอกว่าเปลี่ยนอะไรไปบ้าง */
+const LAYOUT_LS = 'pricekg-layout-v1';
+let layoutFor = '', layoutPrev = null;
+function layoutCheck() {
+  const cfg = getCfg(), hr = cfg.headerRow, G = SRC0, F = [], add = (lv, t, fx) => F.push({ lv, t, fx });
+  const hdr = c => [hr - 1, hr, hr + 1].map(r => G.get(r)?.get(c)).filter(v => typeof v === 'string').map(v => v.replace(/\s+/g, ' ').trim()).join(' / ') || '—';
+  const rows = []; let maxCol = 1;
+  for (const [r, row] of G) { row.forEach((v, c) => { if (c > maxCol) maxCol = c; }); if (r <= hr) continue; const code = normCode(row.get(cfg.code)); if (/^[A-Za-z]{1,4}\d{3,}$/.test(code)) rows.push({ r, row, code }); }
+  if (rows.length < 20) add('bad', `พบรายการสินค้าแค่ ${rows.length} แถวใต้หัวตาราง (แถว ${hr}) — ตรวจ “แถวหัวตาราง” และ “คอลัมน์รหัสสินค้า” ในส่วนจับคู่คอลัมน์`);
+  const cov = col => rows.length ? rows.filter(x => isNum(x.row.get(col)) && x.row.get(col) > 0).length / rows.length : 0;
+  const pct = v => Math.round(v * 100) + '%';
+  const cashRows = rows.filter(x => isNum(x.row.get(cfg.cash)) && x.row.get(cfg.cash) > 0);
+  const fct = g => 1 - g / 100 * (1 + COST.vat / 100), P = COST.pack;
+  const fit = (col, g) => { let n = 0, okP = 0, ok0 = 0; cashRows.forEach(x => { const v = x.row.get(col); if (!isNum(v) || v <= 0) return; n++; const c = x.row.get(cfg.cash), tol = .55 + v * .003; if (Math.abs(v - (c + P) / fct(g)) <= tol) okP++; else if (Math.abs(v - c / fct(g)) <= tol) ok0++; }); return { n, okP, ok0, sh: n ? (okP + ok0) / n : 0 }; };
+  // คอลัมน์พื้นฐาน
+  const cols = { code: cfg.code, unit: cfg.unit, pack: cfg.pack, cash: cfg.cash, mart: cfg.mart, line: cfg.line, ecom: cfg.ecom };
+  const used = ['cash', 'mart', 'line', 'ecom'].map(k => cols[k]);
+  if (new Set(used).size !== used.length) add('bad', 'มีช่องทางที่ถูกจับคู่ไปคอลัมน์เดียวกัน (Cash/Mart/Line/E Com ต้องคนละคอลัมน์) — เปิด “จับคู่คอลัมน์” แล้วแก้');
+  if (rows.length >= 20) {
+    const pk = rows.filter(x => isNum(x.row.get(cfg.pack)) && x.row.get(cfg.pack) > 0).length / rows.length;
+    if (pk < .85) add('warn', `คอลัมน์แพคไซส์ ${colName(cfg.pack)} (${hdr(cfg.pack)}) มีตัวเลขแค่ ${pct(pk)} ของรายการ — ตรวจว่าเลือกคอลัมน์ถูกไหม`);
+    const cc = cov(cfg.cash);
+    if (cc < .7) add('bad', `Cash: คอลัมน์ ${colName(cfg.cash)} (${hdr(cfg.cash)}) มีราคาแค่ ${pct(cc)} ของรายการ — น่าจะเลือกผิดคอลัมน์`);
+    else add('ok', `Cash: คอลัมน์ ${colName(cfg.cash)} · ${hdr(cfg.cash)} · มีราคา ${pct(cc)}`);
+    const sk = new Set([cfg.code, cfg.unit, cfg.pack, cfg.cash]), variants = [];
+    [['mart', 'Mart (Grab / Line Mart)', COST.gp.mart], ['line', 'Line Shopping', COST.gp.line], ['ecom', 'Shopee / Lazada / TikTok', COST.gp.ecom]].forEach(([k, label, g]) => {
+      const col = cfg[k], s = fit(col, g), cv = cov(col), head = `${colName(col)} · ${hdr(col)}`;
+      if (cv < .7) {
+        let best = null; for (let c = 1; c <= maxCol; c++) { if (sk.has(c) || c === col) continue; const t = fit(c, g); if (t.n >= rows.length * .5 && t.sh > .9 && (!best || t.sh > best.sh)) best = Object.assign({ c }, t); }
+        add('bad', `${label}: คอลัมน์ ${head} มีราคาแค่ ${pct(cv)} ของรายการ — หัวตารางอาจเปลี่ยนคำ จนจับคอลัมน์ไม่เจอ` + (best ? ` · คอลัมน์ ${colName(best.c)} (${hdr(best.c)}) ตรงสูตรราคา ${pct(best.sh)}` : ''), best ? { k, col: best.c } : null);
+      } else if (s.sh >= .9) {
+        const v = s.okP >= s.ok0 ? 'P' : '0'; variants.push(v);
+        add('ok', `${label}: ${head} · ตรงสูตร Cash + GP ${g}% ${pct(s.sh)} · ${v === 'P' ? 'แบบ “บวกแพ็คเกจ ' + P + ' บาท”' : 'แบบ “ไม่บวกแพ็คเกจ”'}`);
+        const nb = fit(col + 1, g), pv = fit(col - 1, g);
+        if (v === 'P' && nb.sh >= .9 && nb.ok0 > nb.okP) add('info', `${label}: ข้างกัน (คอลัมน์ ${colName(col + 1)}) มีราคาแบบ “ไม่บวกแพ็คเกจ” ด้วย — แอพใช้แบบบวกแพ็คเกจ ถ้าราคาที่ต้องอัพเข้า SAP เป็นแบบไม่บวก ให้กดเปลี่ยน`, { k, col: col + 1 });
+        else if (v === '0' && pv.sh >= .9 && pv.okP > pv.ok0) add('info', `${label}: ข้างกัน (คอลัมน์ ${colName(col - 1)}) มีราคาแบบ “บวกแพ็คเกจ” ด้วย — แอพใช้แบบไม่บวกแพ็คเกจ ถ้าต้องการแบบบวก ให้กดเปลี่ยน`, { k, col: col - 1 });
+      } else {
+        let best = null; for (let c = 1; c <= maxCol; c++) { if (sk.has(c) || c === col) continue; const t = fit(c, g); if (t.n >= rows.length * .5 && t.sh > .9 && (!best || t.sh > best.sh)) best = Object.assign({ c }, t); }
+        add('warn', `${label}: ราคาในคอลัมน์ ${head} ตรงสูตร Cash + GP ${g}% แค่ ${pct(s.sh)} — ถ้าเดือนนี้ปรับสูตร/GP ก็ปกติ ไม่งั้นอาจเลือกผิดคอลัมน์` + (best ? ` · คอลัมน์ ${colName(best.c)} (${hdr(best.c)}) ตรงสูตร ${pct(best.sh)}` : ''), best ? { k, col: best.c } : null);
+      }
+    });
+    if (new Set(variants).size > 1) add('warn', 'ช่องทางต่างๆ ใช้ราคาคนละแบบ (บางช่องทางบวกแพ็คเกจ บางช่องทางไม่บวก) — ตรวจให้ตรงกันก่อนอัพ');
+    if (cfg.phuket !== cfg.mart) add('warn', `Mart ภูเก็ต ใช้คอลัมน์ ${colName(cfg.phuket)} (${hdr(cfg.phuket)}) แต่ต้องใช้ราคา Grab Mart (คอลัมน์ ${colName(cfg.mart)})`, { k: 'phuket', col: cfg.mart });
+  }
+  const cnt = new Map(); rows.forEach(x => cnt.set(x.code, (cnt.get(x.code) || 0) + 1));
+  const dup = [...cnt].filter(([, n]) => n > 1).map(([c]) => c);
+  if (dup.length) add('warn', `รหัสสินค้าซ้ำใน Price List ${dup.length} รหัส (${dup.slice(0, 6).join(', ')}${dup.length > 6 ? ' …' : ''}) — แอพจะไม่ใส่ราคาให้รหัสซ้ำ ต้องแก้เอง`);
+  const blank = rows.filter(x => !(isNum(x.row.get(cfg.cash)) && x.row.get(cfg.cash) > 0)).length;
+  if (blank) add('info', `มี ${blank} รายการที่ไม่มีราคา Cash (ปล่อยว่าง ต้องกรอกเอง)`);
+  // เทียบกับไฟล์ครั้งก่อน
+  const now = { file: FILENAME, hr, cols, hdr: Object.fromEntries(['cash', 'mart', 'line', 'ecom'].map(k => [k, hdr(cols[k])])), at: Date.now() };
+  if (layoutFor !== FILENAME) { layoutFor = FILENAME; const st = LS.get(LAYOUT_LS, null); layoutPrev = st ? (st.file === FILENAME ? st.prev : st) : null; }
+  if (layoutPrev) {
+    const nm = { code: 'รหัสสินค้า', unit: 'หน่วย', pack: 'แพคไซส์', cash: 'Cash', mart: 'Mart', line: 'Line', ecom: 'E Com' };
+    const ch = Object.keys(nm).filter(k => layoutPrev.cols && layoutPrev.cols[k] !== cols[k]).map(k => `${nm[k]} ${colName(layoutPrev.cols[k])}→${colName(cols[k])}`);
+    if (layoutPrev.hr !== hr) ch.unshift(`แถวหัวตาราง ${layoutPrev.hr}→${hr}`);
+    if (ch.length) add('info', `โครงสร้างไฟล์ต่างจากครั้งก่อน (${h(layoutPrev.file || '')}): ${ch.join(' · ')} — แอพจับคู่ให้ใหม่แล้ว ตรวจผลด้านบนประกอบ`);
+  }
+  LS.set(LAYOUT_LS, Object.assign(now, { prev: layoutPrev ? { file: layoutPrev.file, hr: layoutPrev.hr, cols: layoutPrev.cols, hdr: layoutPrev.hdr } : null }));
+  return { F, n: rows.length };
+}
+function renderLayout() {
+  const el = $('layoutCard'); if (!el) return;
+  if (!SRC0 || MODE === 'cost') { el.classList.add('hidden'); return; }
+  const R = layoutCheck(), worst = R.F.some(x => x.lv === 'bad') ? 'bad' : R.F.some(x => x.lv === 'warn') ? 'warn' : 'ok';
+  const ico = { ok: '✅', warn: '⚠️', bad: '❌', info: 'ℹ️' }, tt = { ok: 'ผ่าน', warn: 'ควรดู', bad: 'ผิดปกติ', info: 'หมายเหตุ' };
+  const nb = R.F.filter(x => x.lv === 'bad').length, nw = R.F.filter(x => x.lv === 'warn').length;
+  el.className = 'card ' + worst;
+  el.innerHTML = `<h2>🔎 ตรวจไฟล์ Price List — ${worst === 'ok' ? 'โครงสร้างปกติ ✅' : worst === 'warn' ? 'มี ' + nw + ' จุดที่ควรดู ⚠️' : 'พบ ' + nb + ' จุดผิดปกติ ❌ ตรวจก่อนอัพเข้า SAP'}</h2><div class="hint">อ่านรายการสินค้า ${R.n} แถว · ตรวจจากตัวเลขจริง ไม่ใช่แค่ชื่อหัวตาราง</div><ul>` +
+    R.F.map((x, i) => `<li><span class="t-${x.lv}">${ico[x.lv]} ${tt[x.lv]}</span> ${x.lv === 'info' && /ต่างจากครั้งก่อน/.test(x.t) ? x.t : h(x.t)}${x.fx ? `<button class="ghost sm" data-lfix="${i}">ใช้คอลัมน์ ${colName(x.fx.col)}</button>` : ''}</li>`).join('') + '</ul>';
+  el.classList.remove('hidden');
+  el.querySelectorAll('[data-lfix]').forEach(b => b.onclick = () => { const fx = R.F[+b.dataset.lfix].fx, sel = $('c_' + fx.k); if (sel) { sel.value = String(fx.col); sel.dispatchEvent(new Event('change')); } run(); });
+}
 async function run() {
   $('runBtn').disabled = true; $('runMsg').textContent = 'กำลังคำนวณ…';
   try {
     const cfg = getCfg(), tabs = CHANNELS.map(c => +$('t_' + c.key).value);
     SRC = buildSrc(cfg); renderOvr(); renderAlias(); renderCost();
+    try { renderLayout(); } catch (e) { console.warn('layoutCheck', e); }
     if (new Set(tabs).size !== tabs.length) throw new Error('เลือกแท็บปลายทางซ้ำกัน');
     if (tabs.includes(0)) throw new Error('แท็บปลายทางต้องไม่ใช่แท็บ Price List');
     const grids = []; for (const t of tabs) grids.push(await BOOK.grid(BOOK.sheets[t].path));
